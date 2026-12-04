@@ -82,7 +82,7 @@ A built-in library of vector shape templates you can stamp onto a new layer, aut
 - Adjustable font size.
 
 ### Layers
-- Add, duplicate, delete, and reorder layers (drag to reorder, or move up/down buttons).
+- Add, duplicate, delete, show/hide and reorder layers (drag a layer onto another to move it), each with a thumbnail and its own opacity.
 - Per-layer **visibility toggle**.
 - Per-layer **opacity slider** (0–100%).
 - **Merge selected layers** (<kbd>Ctrl+E</kbd>).
@@ -104,8 +104,9 @@ Apply any of the following to the active layer:
 - Multiple documents at once via tabs, each with its own layer stack.
 - Zoom in/out (<kbd>+</kbd> / <kbd>-</kbd>) with a live zoom percentage readout.
 - Live cursor coordinate readout and canvas size in the status bar.
-- Optional thumbnail preview panel.
-- Toggleable UI: collapsible toolbox, tab bar orientation, canvas centering, and a high-contrast UX mode.
+- Preview of the whole image at the top of the layers panel (transparent areas show as a checkerboard).
+- Toggleable UI (View options): tool column, tab bar, canvas centring, preview, and a light theme.
+- The top bar shows the options of the active tool (brush type and size, wand tolerance, eraser size); one colour is used by the brush, fill, text and shapes.
 
 ### File I/O
 - **Open** a PNG/image file, replacing the current document and resizing the canvas to match (<kbd>Ctrl+O</kbd>).
@@ -125,6 +126,8 @@ Apply any of the following to the active layer:
 | Shortcut | Action |
 |---|---|
 | `V` | Pointer tool |
+| `B` | Brush |
+| `W` | Magic wand |
 | `S` | Rectangle select |
 | `C` | Ellipse select |
 | `E` | Eraser |

@@ -5,407 +5,259 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Graphia</title>
     <style>
+    /* ---- Theme ------------------------------------------------------------
+       All colours come from these variables. "Contrast" in the View options
+       switches to the light theme (body.light). */
+    :root {
+        --bg: #1e1e1e;          /* behind the canvas */
+        --chrome: #2b2b2b;      /* bars and panels */
+        --chrome-2: #333;       /* buttons, fields */
+        --chrome-3: #3d3d3d;    /* hover */
+        --border: #191919;
+        --text: #ddd;
+        --text-dim: #8f8f8f;
+        --field: #1a1a1a;
+        --accent: #2f8cff;
+        --active-bg: #3f4a5a;
+    }
+    body.light {
+        --bg: #a9a9a9;
+        --chrome: #d4d4d4;
+        --chrome-2: #c2c2c2;
+        --chrome-3: #e4e4e4;
+        --border: #9a9a9a;
+        --text: #111;
+        --text-dim: #444;
+        --field: #f4f4f4;
+        --accent: #0060df;
+        --active-bg: #a9c4ea;
+    }
 
-   * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
-    body { background: #2b2b2b; overflow: hidden; user-select: none; }
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+    [hidden] { display: none !important; }
+    body { background: var(--chrome); color: var(--text); overflow: hidden; user-select: none; font-size: 13px; }
     .editor-container { display: flex; flex-direction: column; height: 100vh; }
-    
-        /* TOOLBAR */
-        .toolbar {
-            background: #222;
-            border-bottom: 1px solid #222;
-            padding: 5px 10px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex-shrink: 0;
-            color: #666;
-            font-size: 13px;
-            text-transform: capitalize;
-        }
-        .tool-btn {
-            width: 28px; height: 28px;
-            border: 0px solid #666;
-            border-radius: 50%;
-            color: #ddd;
-            font-size: 14px;
-            display: flex; align-items: center; justify-content: center;
-            cursor: pointer;
-        }
-        .layer-move, .layer-delete {
-            width: 18px; height: 18px;
-            background: #333;
-            border: 1px solid #666;
-            border-radius: 4px;
-            padding: 10px;
-            color: #ddd;
-            font-size: 12px;
-            display: flex; align-items: center; justify-content: center;
-            cursor: pointer;
-        }
-        #fontFaces {
-            background: #333;
-            border: 1px solid #666;
-            border-radius: 4px;
-            color: #ddd;
-            padding:5px;
-            display: block;
-        }
-    
-        #fontFaces {
-            background: #333;
-            border: 1px solid #666;
-            border-radius: 4px;
-            color: #ddd;
-            padding:5px;
-            display: block;
-        }
-        .tool-btn:hover { background: #111; }
-        .tool-btn.active { background: #fff; border-color: #00cc58; color: #000!important; }
-        .toolbar-sep { width: 1px; height: 28px; background: #323232; margin: 0 4px; }
-        .color-picker { width: 31px; height: 34px; border: none; cursor: pointer; background: none; }
-        #inputW, #inputH, .quality-slider { background: #000; color: #fff; width: 45px; cursor: pointer; padding:5px; border: 0px solid black; }
-        #presetSize, #resize-canvas { background: #000; color: #fff; cursor: pointer; padding:5px; border: 0px solid black; }
-        .quality-value { color: #333; font-size: 12px; min-width: 15px; }
-        .tb-btn {
-            padding: 5px 10px; background: #333; color: #999;
-            border: none; border-radius: 4px; cursor: pointer; font-size: 14px;
-    
-        }
-        .tb-btn:hover { background: #444; }
-        
-        /* MIDDLE */
-        .middle-row { display: flex; flex: 1; overflow: hidden; }
-    
-        /* WORK AREA */
-        .workarea-column { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
-        .workarea-bar {
-            background: #444; padding: 5px 10px;
-            display: flex; align-items: center; gap: 6px;
-            border-bottom: 1px solid #222; font-size: 12px; color: #ccc;
-        }
-        .workarea-bar input[type=number] {
-            width: 58px; padding: 3px 5px; background: #555;
-            border: 1px solid #666; border-radius: 3px; color: #fff; font-size: 12px;
-        }
-        .workarea-bar button {
-            padding: 3px 8px; background: #666; color: #fff;
-            border: none; border-radius: 3px; cursor: pointer; font-size: 12px;
-        }
-        .workarea-bar button:hover { background: #666; }
-        .canvas-scroll {
-            flex: 1; overflow: auto; background: #1e1e1e;
-            display: flex; align-items: flex-start; justify-content: flex-start; padding: 20px;
-        }
-        .canvas-wrapper {
-            position: relative; display: inline-block;
-            box-shadow: 0 0 0 1px #555, 0 4px 20px rgba(0,0,0,0.6);
-            position: relative;
-            left: 111px;
-    }
-    #main-canvas { display: block; background: #fff; cursor: crosshair; }
-    #selContextMenu {
-        display: none; position: fixed; z-index: 10000; min-width: 150px;
-        background: #2b2b2b; border: 1px solid #555; border-radius: 4px;
-        box-shadow: 0 4px 14px rgba(0,0,0,0.5); padding: 4px 0; font-size: 13px;
-    }
-    #selContextMenu .ctx-item { padding: 6px 14px; cursor: pointer; color: #fff; white-space: nowrap; }
-    #selContextMenu .ctx-item:hover { background: #0095FF; }
-    .canvas-wrapper::before {
-        content: ''; position: absolute; inset: 0;
-        background-image:
-        linear-gradient(45deg,#ccc 25%,transparent 25%),
-        linear-gradient(-45deg,#ccc 25%,transparent 25%),
-        linear-gradient(45deg,transparent 75%,#ccc 75%),
-        linear-gradient(-45deg,transparent 75%,#ccc 75%);
-        background-size: 16px 16px;
-        background-position: 0 0,0 8px,8px -8px,-8px 0px;
-        background-color: #fff; z-index: -1;
-    }
 
-    /* LAYERS PANEL */
-    .layers-panel {
-        max-width: 250px; 
-        background: #333; 
-        border-left: 1px solid #222;
-        display: flex; 
-        flex-direction: column; 
+    /* ---- Shared controls ---- */
+    .tb-btn, .tb-field, .toolbar select, .workarea-bar select, .workarea-bar input[type=text] {
+        height: 28px; padding: 0 10px;
+        background: var(--chrome-2); color: var(--text);
+        border: 1px solid transparent; border-radius: 4px;
+        font-size: 13px; outline: none;
+    }
+    .tb-btn { cursor: pointer; white-space: nowrap; }
+    .tb-btn:hover, .toolbar select:hover, .workarea-bar select:hover { background: var(--chrome-3); }
+    .tb-btn:focus-visible, .tb-field:focus, select:focus-visible, input[type=text]:focus { border-color: var(--accent); }
+    .tb-field.num, #inputW, #inputH { width: 58px; padding: 0 6px; background: var(--field); }
+    .tb-btn.icon { width: 28px; padding: 0; font-size: 16px; line-height: 1; }
+    .tb-label { color: var(--text-dim); font-size: 12px; white-space: nowrap; }
+    select { cursor: pointer; }
+    svg.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+    /* ---- Top bar ---- */
+    .toolbar {
+        background: var(--chrome);
+        border-bottom: 1px solid var(--border);
+        padding: 6px 10px;
+        display: flex; flex-wrap: wrap; align-items: center;
+        gap: 6px 8px;
         flex-shrink: 0;
     }
-    .layers-panel-header {
-        padding: 8px 10px; font-size: 13px; font-weight: bold; color: #ccc;
-        border-bottom: 1px solid #222; display: flex; justify-content: space-between; align-items: center;
+    .logo { font-size: 13px; letter-spacing: 0.35em; color: var(--text); white-space: nowrap; margin-right: 6px; flex-shrink: 0; }
+    .tb-group { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .toolbar-sep { width: 1px; height: 22px; background: var(--chrome-3); margin: 0 2px; }
+    .color-swatch {
+        width: 28px; height: 28px; padding: 0; cursor: pointer;
+        border: 1px solid var(--text-dim); border-radius: 4px; background: none;
     }
-    .layers-panel-header span { font-size: 10px; color: #777; font-weight: normal; }
+    .color-swatch::-webkit-color-swatch-wrapper { padding: 2px; }
+    .color-swatch::-webkit-color-swatch { border: none; border-radius: 2px; }
+    .color-swatch::-moz-color-swatch { border: none; border-radius: 2px; }
+
+    /* ---- Tool column (left) ---- */
+    .middle-row { display: flex; flex: 1; overflow: hidden; }
+    .tool-column {
+        display: flex; flex-direction: column; gap: 2px;
+        padding: 6px 5px; flex-shrink: 0;
+        background: var(--chrome); border-right: 1px solid var(--border);
+        overflow-y: auto;
+    }
+    .tool-btn {
+        width: 34px; height: 34px; border-radius: 5px;
+        display: flex; align-items: center; justify-content: center;
+        color: var(--text); cursor: pointer;
+    }
+    .tool-btn:hover { background: var(--chrome-3); }
+    .tool-btn.active { background: var(--active-bg); color: #fff; box-shadow: inset 2px 0 0 var(--accent); }
+    body.light .tool-btn.active { color: #000; }
+    .tool-sep { height: 1px; background: var(--chrome-3); margin: 4px 3px; }
+
+    /* ---- Work area ---- */
+    .workarea-column { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow: hidden; }
+    .workarea-bar {
+        background: var(--chrome); padding: 5px 10px;
+        display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+        border-bottom: 1px solid var(--border); font-size: 12px;
+    }
+    .workarea-bar select, .workarea-bar .tb-btn { height: 26px; font-size: 12px; }
+    .workarea-bar input[type=text] { height: 26px; }
+    #presetSize { max-width: 220px; }
+    .view-options { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+    .view-options label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; }
+    .view-options input { accent-color: var(--accent); cursor: pointer; }
+
+    .canvas-scroll {
+        flex: 1; overflow: auto; background: var(--bg);
+        display: flex; align-items: flex-start; justify-content: flex-start; padding: 20px;
+    }
+    .canvas-wrapper {
+        position: relative; display: inline-block; flex-shrink: 0;
+        box-shadow: 0 0 0 1px #555, 0 4px 20px rgba(0,0,0,0.6);
+    }
+    #main-canvas { display: block; background: #fff; cursor: crosshair; }
+
+    #selContextMenu {
+        display: none; position: fixed; z-index: 10000; min-width: 150px;
+        background: var(--chrome); border: 1px solid var(--chrome-3); border-radius: 4px;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.5); padding: 4px 0; font-size: 13px;
+    }
+    #selContextMenu .ctx-item { padding: 6px 14px; cursor: pointer; color: var(--text); white-space: nowrap; }
+    #selContextMenu .ctx-item:hover { background: var(--accent); color: #fff; }
+
+    /* ---- Right panel: preview + layers ---- */
+    .layers-panel {
+        width: 240px; flex-shrink: 0;
+        background: var(--chrome);
+        border-left: 1px solid var(--border);
+        display: flex; flex-direction: column;
+        overflow: hidden;
+    }
+    .panel-header {
+        padding: 8px 10px; font-size: 12px; font-weight: bold; color: var(--text);
+        border-bottom: 1px solid var(--border);
+        display: flex; justify-content: space-between; align-items: baseline;
+    }
+    .panel-header span { font-size: 10px; color: var(--text-dim); font-weight: normal; }
+    #thumbnail-box { border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .thumb-wrap { padding: 8px; display: flex; justify-content: center; background: var(--bg); }
+    #thumbnail-canvas {
+        display: block; max-width: 100%; max-height: 180px; width: auto; height: auto;
+        box-shadow: 0 0 0 1px #555;
+    }
+
     .layers-list { flex: 1; overflow-y: auto; }
     .layer-item {
         display: flex; flex-direction: column; gap: 4px;
-        padding: 7px 8px; border-bottom: 1px solid #2a2a2a;
-        cursor: pointer; color: #ccc; font-size: 13px;
+        padding: 6px 8px; border-bottom: 1px solid var(--border);
+        cursor: pointer; color: var(--text); font-size: 13px;
     }
-    .layer-item-row {
-        display: flex; align-items: center; gap: 6px;
+    .layer-item:hover { background: var(--chrome-3); }
+    .layer-item.active { background: var(--active-bg); }
+    .layer-item.selected { background: #1d6633; color: #fff; }
+    .layer-item.dragging { opacity: 0.5; }
+    .layer-item.drop-target { box-shadow: inset 0 2px 0 var(--accent); }
+    .layer-item-row { display: flex; align-items: center; gap: 7px; }
+    .layer-thumb {
+        width: 40px; height: 30px; flex-shrink: 0; border-radius: 2px;
+        box-shadow: 0 0 0 1px #555;
+        background-color: #fff;
+        background-image:
+            linear-gradient(45deg,#ddd 25%,transparent 25%), linear-gradient(-45deg,#ddd 25%,transparent 25%),
+            linear-gradient(45deg,transparent 75%,#ddd 75%), linear-gradient(-45deg,transparent 75%,#ddd 75%);
+        background-size: 8px 8px; background-position: 0 0,0 4px,4px -4px,-4px 0;
     }
-    .layer-opacity-row {
-        display: flex; align-items: center; gap: 6px;
-        padding-left: 20px;
+    .layer-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .layer-icon-btn {
+        width: 24px; height: 24px; flex-shrink: 0; padding: 0;
+        display: flex; align-items: center; justify-content: center;
+        background: transparent; border: none; border-radius: 4px;
+        color: var(--text); cursor: pointer; opacity: 0.85;
     }
-    .layer-opacity-slider {
-        flex: 1; cursor: pointer; accent-color: #fff;
-    }
-    .layer-opacity-value {
-        font-size: 11px; color: #999; min-width: 32px; text-align: right; flex-shrink: 0;
-    }
-    .layer-item:hover { background: #3d3d3d; }
-    .layer-item.active { background: #000; color: #fff; }
-    .layer-vis { cursor: pointer; font-size: 14px; opacity: 0.8; flex-shrink: 0; }
-    .layer-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .layer-del {
-        background: transparent; border: none; color: #f88;
-        cursor: pointer; font-size: 15px; padding: 0 2px; line-height: 1; flex-shrink: 0;
-    }
-    .layer-del:hover { color: #f44; }
-    .layers-panel-footer {
-        padding: 8px; display: flex; gap: 6px; border-top: 1px solid #222;
-    }
+    .layer-icon-btn:hover { background: var(--chrome-2); opacity: 1; }
+    .layer-icon-btn.off { opacity: 0.35; }
+    .layer-icon-btn svg.ic { width: 16px; height: 16px; }
+    .layer-icon-btn.delete:hover { color: #ff6b6b; }
+    .layer-opacity-row { display: flex; align-items: center; gap: 6px; padding-left: 31px; }
+    .layer-opacity-slider { flex: 1; min-width: 0; cursor: pointer; accent-color: var(--accent); }
+    .layer-opacity-value { font-size: 11px; color: var(--text-dim); min-width: 32px; text-align: right; flex-shrink: 0; }
+
+    .layers-panel-footer { padding: 8px; display: flex; gap: 6px; border-top: 1px solid var(--border); }
     .layers-panel-footer button {
-        flex: 1; padding: 6px; background: #555; color: #ddd;
-        border: 1px solid #666; border-radius: 4px; cursor: pointer; font-size: 12px;
+        flex: 1; height: 30px; display: flex; align-items: center; justify-content: center; gap: 5px;
+        background: var(--chrome-2); color: var(--text);
+        border: none; border-radius: 4px; cursor: pointer; font-size: 12px;
     }
-    .layers-panel-footer button:hover { background: #666; }
+    .layers-panel-footer button:hover { background: var(--chrome-3); }
+    .layers-panel-footer button svg.ic { width: 15px; height: 15px; }
 
-    /* MODAL */
+    /* ---- Document tabs ---- */
+    .tab-bar {
+        display: flex; align-items: stretch;
+        background: var(--chrome); border-bottom: 1px solid var(--border);
+        flex-shrink: 0; z-index: 5;
+    }
+    #tabs { display: flex; overflow-x: auto; }
+    .tab {
+        display: flex; align-items: center; gap: 8px;
+        padding: 6px 10px; background: var(--chrome-2);
+        border-right: 1px solid var(--border);
+        color: var(--text-dim); font-size: 12px; cursor: pointer;
+        white-space: nowrap; flex: 0 0 auto; max-width: 160px;
+    }
+    .tab:hover { background: var(--chrome-3); }
+    .tab.tabfocus { background: var(--bg); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
+    .tab .tabName { flex: 1; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+    .tab .tabClose {
+        background: transparent; border: none; color: inherit; opacity: 0.7;
+        cursor: pointer; font-size: 12px; line-height: 1; padding: 2px 4px;
+    }
+    .tab .tabClose:hover { opacity: 1; color: #f66; }
+    #add-tab {
+        cursor: pointer; width: 30px; display: flex; align-items: center; justify-content: center;
+        color: var(--text); font-size: 16px; flex-shrink: 0; border-right: 1px solid var(--border);
+    }
+    #add-tab:hover { background: var(--chrome-3); }
 
+    /* ---- Dialogs ---- */
     .modal-overlay {
         display: none; position: fixed; inset: 0;
-        background: rgba(0,0,0,0.11); z-index: 999;
+        background: rgba(0,0,0,0.35); z-index: 999;
         align-items: center; justify-content: center;
     }
     .modal-overlay.open { display: flex; }
     .modal-box {
-        background: #3a3a3a; border: 1px solid #555;
-        border-radius: 6px; padding: 20px; min-width: 320px; color: #ddd;
+        background: var(--chrome); border: 1px solid var(--chrome-3);
+        border-radius: 6px; padding: 20px; min-width: 320px; color: var(--text);
+        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
     }
     .modal-box h3 { margin-bottom: 14px; font-size: 15px; }
     .modal-box label { font-size: 13px; display: block; margin-bottom: 6px; }
     .modal-box input[type=text], .modal-box input[type=number] {
-        width: 100%; padding: 7px 9px; background: #555;
-        border: 1px solid #666; border-radius: 4px; color: #fff;
-        font-size: 13px; margin-bottom: 12px;
+        width: 100%; padding: 7px 9px; background: var(--field);
+        border: 1px solid var(--chrome-3); border-radius: 4px; color: var(--text);
+        font-size: 13px; margin-bottom: 12px; outline: none;
     }
-    .modal-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+    .modal-box input[type=text]:focus, .modal-box input[type=number]:focus { border-color: var(--accent); }
+    .modal-box select.tb-btn { height: 28px; }
+    .modal-row { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 4px; }
     .modal-row button { padding: 6px 16px; border-radius: 4px; border: none; cursor: pointer; font-size: 13px; }
-    .btn-ok { background: #fff; color: #fff; }
-    .btn-ok:hover { background: #005fa3; }
-    .btn-cancel { background: #555; color: #ddd; }
-    .btn-cancel:hover { background: #666; }
+    .btn-ok { background: var(--accent); color: #fff; }
+    .btn-ok:hover { filter: brightness(1.15); }
+    .btn-cancel { background: var(--chrome-2); color: var(--text); }
+    .btn-cancel:hover { background: var(--chrome-3); }
+    #fontFaces {
+        background: var(--field); border: 1px solid var(--chrome-3); border-radius: 4px;
+        color: var(--text); padding: 5px; display: block;
+    }
+    small { color: var(--text-dim); }
 
-    /* STATUS BAR */
+    /* ---- Status bar ---- */
     .status-bar {
-        background: #2e2e2e; border-top: 1px solid #222;
-        padding: 3px 12px; font-size: 11px; color: #888;
-        display: flex; gap: 20px;
-    }
-    .layer-item.selected { background: #1d6633; color: #fff; }
-    .option-sep {
-        background-color:#fff;
-        color:#000;
-    }
-    .option-sep: hover {
-        background-color:#fff;
-        color:#000;
-    }
-    small {
-        color:#fff;
-    }
-    #brushsize, #brushtype, #shapeDropdown {
-        outline: none;
-        padding: 6px;
-        background-color: #333;
-        color: #999;
-        border: 0px solid black;
-    }
-    #brushcolor {
-        color: #fff;
-        width: 31px; 
-        height: 34px; border: none; cursor: pointer; background: none;
-    }
-    #tb-eraser {
-        padding-top:3px;
-        font-size: 13px;
-    }
-    #tb-fill {
-        padding-top:-2px;
-    } 
-    #tb-circle {
-        padding-top: 2px;
-        padding-left: 0px;
-    }
-    #align-canvas, #show-toolbox, #preview-canvas {
-        margin-right:12px;
+        background: var(--chrome); border-top: 1px solid var(--border);
+        padding: 3px 12px; font-size: 11px; color: var(--text-dim);
+        display: flex; gap: 20px; flex-shrink: 0;
     }
 
-    .workarea-bar input[type="checkbox"] {
-        position:relative;
-        top:2px;
-    }
-
-    #dock {
-        z-index: 999;
-        position: absolute;
-        left: 6px;
-        top: 114px;
-        border-radius: 5px;
-        background-color: #2e2d2d;
-        padding: 3px;
-        border: 1px solid #444;
-    }
-    .dock-item {
-        width: 96%;
-        text-align:left;
-        padding: 10px;
-        margin: 3px;
-        background: #333;
-        border: 0px solid #666;
-        border-radius: 4px;
-        color: #ddd;
-        font-size: 14px;
-        display: block;
-        cursor: pointer;
-        font-size: 12px;
-    }
-
-    .dock-item:hover { background: #111; }
-    .dock-item.active { background: #fff; border-color: #fff; color: #000!important; }
-
-    #dock-brush, #dock-wand, #dock-eraser, #dock-fill {
-        display: none;
-        color: #ddd;
-        font-size: 12px;
-    }
-    #dock .color-picker {
-        border: none;
-        cursor: pointer;
-        background: none;
-        margin: 10px;
-        margin-bottom: 20px;
-        font-size: 14px;
-    }
-
-    #dock label {
-        margin-left:4px;
-    }
-
-    #dock select, #dock input[type="text"], #dock input[type="number"]  {
-        background: #333;
-        border: 0px solid #666;
-        border-radius: 4px;
-        color: #ddd;
-        outline: none;
-        margin: 10px;
-        font-size: 14px;
-    }
-    
-    #wand-dock-tolerance {
-            top: 2px !important;
-            position: relative;
-            background: #333;
-            /* border: 0px solid #666; */
-            /* border-radius: 4px; */
-            color: #ddd;
-            outline: none;
-            width: 36px;
-            padding: 2px;
-    } 
-
-    #eraser-dock-size {
-        width: 36px;
-        top: 2px !important;
-        padding: 2px;
-    }
-
-    #dock-fill-picker {
-        position: relative;
-        top: 4px;
-    }
-
-    /* DOCUMENT TABS */
-    
-    .tab-bar {
-        display: flex;
-        align-items: stretch;
-        background: #2e2e2e;
-        border-bottom: 1px solid #222;
-        flex-shrink: 0;
-    }
-    #tabs {
-        display: flex;
-        overflow-x: auto;
-    }
-    .tab {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 6px 10px;
-        background: #333;
-        border-right: 1px solid #222;
-        color: #999;
-        font-size: 12px;
-        cursor: pointer;
-        white-space: nowrap;
-        flex: 0 0 auto;
-        max-width: 160px;
-    }
-    .tab:hover { background: #3d3d3d; }
-    .tab.tabfocus { background: #fff; color: #000; }
-    .tab .tabName {
-        flex: 1;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        cursor: pointer;
-    }
-    .tab .tabClose {
-        background: transparent;
-        border: none;
-        color: inherit;
-        opacity: 0.7;
-        cursor: pointer;
-        font-size: 12px;
-        line-height: 1;
-        padding: 2px 4px;
-    }
-    .tab .tabClose:hover { opacity: 1; color: #f88; }
-    #add-tab {
-        cursor: pointer;
-        width: 30px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: #ccc;
-        font-size: 16px;
-        flex-shrink: 0;
-        border-right: 1px solid #222;
-    }
-    
-    #add-tab:hover { background: #3d3d3d; }
-
-    /* Preview: position and width are set by _positionThumbnail(), so it
-       always sits left of the layers panel, below the canvas-size bar,
-       and scales with the browser window (at most 600px wide). */
-    #thumbnail-box {
-      display:block;
-      z-index:9999;
-      border:0px solid #ff0;
-      position:absolute;
-      max-width:600px;
-    }
-    #thumbnail-canvas {
-      display:block;
-      width:100%;
-      height:auto;
-    }
-
-    
     </style>
     </head>
     <body>
@@ -414,87 +266,31 @@
     </div>
     <div class="editor-container">
 
-    <!-- DOCK -->
-
-    <div class="dock" id="dock">
-        <div class="dock-item" title="">TOOLBOX</div>
-        <div class="dock-item" data-tool="brush" title="Draw with brush">Brush</div>
-
-        <div id="dock-brush">
-            <select name="brushtype" title="Brush type" id="brushtype-dock">
-                <option value="1">Round</option>
-                <option value="2">Square</option>
-                <option value="3">Spray</option>
-                <option value="4">Rand</option>
-            </select>
-            <br />
-            <select name="brushsize" title="Brush size" id="brushsize-dock">
-                <option value="0">Size:</option>
-                <option value="1">1</option>
-                <option value="2">2</option>
-                <option value="3">3</option>
-                <option value="4">4</option>
-                <option value="5">5</option>
-                <option value="6">6</option>
-                <option value="7">7</option>
-                <option value="8">8</option>
-                <option value="9">9</option>
-                <option value="10">10</option>
-                <option value="11">11</option>
-                <option value="12">12</option>
-                <option value="13">13</option>
-                <option value="14">14</option>
-                <option value="15">15</option>
-                <option value="16">16</option>
-                <option value="17">17</option>
-                <option value="18">18</option>
-                <option value="19">19</option>
-                <option value="20">20</option>
-                <option value="30">30</option>
-                <option value="40">40</option>
-                <option value="50">50</option>
-            </select> <br />
-            <input type="color" id="brushcolor-dock" class="color-picker" value="#000000">
-             <br />
-        </div>
-
-        <div class="dock-item" data-tool="wand" title="Magic wand">Wand</div>
-        <div id="dock-wand">
-        <label>Tolerance:</label><br />
-        <input type="text" id="wand-dock-tolerance" min="0" max="150" value="20">
-        </div>
-        <div class="dock-item" data-tool="select" title="Rect Select (S)">Rectangle</div>
-        <div class="dock-item" data-tool="selectcircle"  title="Ellipse Select (C)">Ellipse</div>
-        <div class="dock-item" data-tool="selectpoly" title="Polygon Select (P) - click points, click the first point, double-click or Enter to close">Polygon</div>
-        <div class="dock-item" data-tool="eraser" title="Eraser (E)">Eraser</div>
-        <div id="dock-eraser">
-        <label>Size:</label><br />
-        <input type="text" id="eraser-dock-size" value="5">
-        </div>
-        <div class="dock-item" data-tool="fill"  title="Fill (F)">Fill</div>
-        <div id="dock-fill">
-            <label>Color: </label><br /><input type="color" id="dock-fill-picker" class="color-picker" value="#000000">
-        </div>
-        <div class="dock-item" data-tool="text" title="Text (T)">Text</div>
-        <div class="dock-item" data-tool="rotate" title="Rotate (R)">Rotate</div>
-    </div>
-    
-    <!-- TOOLBAR -->
+    <!-- TOP BAR: file, colour, options for the current tool, zoom, layer actions -->
     <div class="toolbar">
-    <div>G R A P H I A</div>
-    <button class="tb-btn" id="btnOpen"  title="Open PNG (Ctrl+O)">Open</button>
-    <button class="tb-btn" id="btnImport" title="Import image as layer (does not resize canvas)">Import</button>
-    <button class="tb-btn" id="btnSave"  title="Save PNG (Ctrl+S)">Save</button>
-    <button class="tb-btn" id="btnSaveSel">Save selection</button>
-    <div class="toolbar-sep"></div>
-    <div class="tool-btn" data-tool="brush" title="Draw with brush">🖌️</div>
-    <select name="brushtype" title="Brush type" id="brushtype">
+        <div class="logo">GRAPHIA</div>
+        <div class="tb-group">
+            <button class="tb-btn" id="btnOpen" title="Open image (Ctrl+O)">Open</button>
+            <button class="tb-btn" id="btnImport" title="Import image as a new layer (keeps the canvas size)">Import</button>
+            <button class="tb-btn" id="btnSave" title="Save image (Ctrl+S)">Save</button>
+            <button class="tb-btn" id="btnSaveSel" title="Save the selection as an image">Save selection</button>
+        </div>
+        <div class="toolbar-sep"></div>
+        <div class="tb-group" title="Colour for the brush, fill, text and shapes">
+            <span class="tb-label">Colour</span>
+            <input type="color" id="colorPicker" class="color-swatch" value="#000000">
+        </div>
+
+        <!-- Options for the active tool (shown by _showToolOptions) -->
+        <div class="tb-group tool-options" data-tools="brush" hidden>
+            <span class="tb-label">Brush</span>
+            <select name="brushtype" title="Brush type" id="brushtype">
         <option value="1">Round</option>
         <option value="2">Square</option>
         <option value="3">Spray</option>
         <option value="4">Rand</option>
     </select>
-    <select name="brushsize" title="Brush size" id="brushsize">
+            <select name="brushsize" title="Brush size" id="brushsize">
         <option value="1">1</option>
         <option value="2">2</option>
         <option value="3">3</option>
@@ -519,29 +315,29 @@
         <option value="40">40</option>
         <option value="50">50</option>
     </select>
-    <input type="color" id="brushcolor" class="color-picker" value="#000000">
-    <div class="toolbar-sep"></div>
-    <div class="tool-btn" data-tool="wand" title="Magic wand">🪄</div>
-    <div class="tool-btn active" data-tool="pointer" title="Pointer (V) to drag...">✥</div>
-    <div class="tool-btn" data-tool="select"       title="Rect Select (S)">⬚</div>
-    <div class="tool-btn" data-tool="selectcircle" id="tb-circle" title="Ellipse Select (C)">⭘</div>
-    <div class="tool-btn" data-tool="selectpoly"   title="Polygon Select (P) - click points, click the first point, double-click or Enter to close">⬠</div>
-    <div class="tool-btn" data-tool="eraser"       id="tb-eraser" title="Eraser (E)">⌫</div>
-    <div class="tool-btn" data-tool="fill"         id="tb-fill" title="Fill (F)">▨</div>
-    <div class="tool-btn" data-tool="text"         title="Text (T)">T</div>
-    <div class="tool-btn" data-tool="rotate"       title="Rotate (R)">↻</div>
-    <div class="toolbar-sep"></div>
-    <div>LAYER:</div>
-    <div class="toolbar-sep"></div>
-    <label title="Foreground color"><input type="color" id="colorPicker" class="color-picker" value="#000000">
-    </label>
-    <div class="toolbar-sep"></div>
-    <button class="tb-btn" id="btnZoomIn"  title="Zoom In (+)">+</button>
-    <button class="tb-btn" id="btnZoomOut" title="Zoom Out (-)">-</button>
-    <div class="toolbar-sep"></div>
-    <input type="text" id="resizePercent" class="quality-slider" min="1" max="1000" value="100" size="3" title="Resize layer percentage">%
-    <button class="tb-btn" id="btnResizeLayer" title="Resize active layer">Resize</button>
-    <select class="tb-btn" id="effects"  title="Effects">
+        </div>
+        <div class="tb-group tool-options" data-tools="wand" hidden>
+            <label class="tb-label" for="wand-dock-tolerance">Tolerance</label>
+            <input type="number" id="wand-dock-tolerance" class="tb-field num" min="0" max="150" value="20" title="How much colours may differ and still be selected">
+        </div>
+        <div class="tb-group tool-options" data-tools="eraser" hidden>
+            <label class="tb-label" for="eraser-dock-size">Size</label>
+            <input type="number" id="eraser-dock-size" class="tb-field num" min="1" max="500" value="5" title="Eraser size">
+        </div>
+        <div class="toolbar-sep"></div>
+
+        <div class="tb-group">
+            <span class="tb-label">Zoom</span>
+            <button class="tb-btn icon" id="btnZoomOut" title="Zoom out (-)">&minus;</button>
+            <button class="tb-btn icon" id="btnZoomIn"  title="Zoom in (+)">+</button>
+        </div>
+        <div class="toolbar-sep"></div>
+        <div class="tb-group">
+            <span class="tb-label">Layer</span>
+            <input type="text" id="resizePercent" class="tb-field num" value="100" size="3" title="New size of the active layer, in percent">
+            <span class="tb-label">%</span>
+            <button class="tb-btn" id="btnResizeLayer" title="Resize the active layer">Resize</button>
+            <select class="tb-btn" id="effects" title="Apply an effect to the active layer (or the selection)">
         <option value="" class="option-sep">Layer effect</option>
         <option value="fliph">Flip Horizontal</option>
         <option value="flipv">Flip Vertical</option>
@@ -590,13 +386,14 @@
         <option value="sawtooth2">Art: Sawtooth</option>
         
     </select>
-    <!-- <button class="tb-btn" id="btnEffectsEditor" title="Open effect editor">Effect editor</button> -->
-    <button class="tb-btn" id="regenerate" onclick="Editor._effects();" title="Apply or regenerate layer effect">Apply</button> 
-    <div class="toolbar-sep"></div>
-    <select id="shapeDropdown">
-      <option value="">-- Shapes --</option>
-    </select>
-
+            <button class="tb-btn" id="regenerate" title="Apply the chosen effect again (random effects give a new result)">Reapply</button>
+        </div>
+        <div class="toolbar-sep"></div>
+        <div class="tb-group">
+            <select id="shapeDropdown" class="tb-btn" title="Draw a shape on a new layer">
+                <option value="">Shapes…</option>
+            </select>
+        </div>
     </div>
 
     <!-- DOCUMENT TABS -->
@@ -608,17 +405,33 @@
     <!-- MIDDLE -->
     <div class="middle-row">
 
+    <!-- TOOLS (left column) -->
+    <div class="tool-column" id="dock">
+        <div class="tool-btn active" data-tool="pointer" title="Pointer (V) - click a layer to pick it, middle-drag moves a layer" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></div>
+        <div class="tool-sep"></div>
+        <div class="tool-btn" data-tool="select" title="Rectangle select (S)" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1" stroke-dasharray="3 2.6"/></svg></div>
+        <div class="tool-btn" data-tool="selectcircle" title="Ellipse select (C)" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="7.5" stroke-dasharray="3 2.6"/></svg></div>
+        <div class="tool-btn" data-tool="selectpoly" title="Polygon select (P) - click points; click the first point, double-click or Enter to close" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 20.5 10l-3.2 10H6.7L3.5 10z" stroke-dasharray="3 2.6"/></svg></div>
+        <div class="tool-btn" data-tool="wand" title="Magic wand (W)" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 14.5 9.5"/><path d="m13 8 3 3"/><path d="M17 3v2.5M20.5 7.5H18M19.5 4.5l-1.7 1.7M10.5 3.5v2M3.5 10.5h2"/></svg></div>
+        <div class="tool-sep"></div>
+        <div class="tool-btn" data-tool="brush" title="Brush (B)" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.5 3.5a2.1 2.1 0 0 1 3 3L12.5 15.5l-3-3z"/><path d="M9.2 13.3C7 13.3 5.2 15 5.2 17.2c0 1.2-.7 2.2-2.2 2.3 1.4 1.3 3.4 1.7 5.2 1.2 2.4-.7 3.6-2.6 3.6-4.6z"/></svg></div>
+        <div class="tool-btn" data-tool="eraser" title="Eraser (E)" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 20.5h13"/><path d="m4.6 15.4 9.5-9.5a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8l-8.4 8.4a2 2 0 0 1-1.4.6H8.4a2 2 0 0 1-1.4-.6l-2.4-2.4a1.4 1.4 0 0 1 0-2z"/><path d="m9.5 10.5 6 6"/></svg></div>
+        <div class="tool-btn" data-tool="fill" title="Fill (F)" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m4.5 11.5 7-7 7.5 7.5-6.3 6.3a1.6 1.6 0 0 1-2.2 0l-6-6z"/><path d="M4.5 11.5h14.5"/><path d="M20.5 15.5s1.6 2.1 1.6 3.2a1.6 1.6 0 0 1-3.2 0c0-1.1 1.6-3.2 1.6-3.2z"/></svg></div>
+        <div class="tool-btn" data-tool="text" title="Text (T)" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V4.5h14V7M12 4.5v15M9 19.5h6"/></svg></div>
+        <div class="tool-sep"></div>
+        <div class="tool-btn" data-tool="rotate" title="Rotate (R) - drag outside the box to rotate, inside to move" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20.5 3.5v5h-5"/></svg></div>
+    </div>
+
     <!-- WORK AREA -->
     <div class="workarea-column">
-    
+
     <div class="workarea-bar">
-    
-    <span>Canvas size:</span>
-    <input type="text" id="inputW" value="1200" min="1" max="8000">
-    <span>×</span>
-    <input type="text" id="inputH" value="700"  min="1" max="8000">
-    <span>px</span>
-    <select name="resize-canvas" id="resize-canvas">
+        <span class="tb-label">Canvas</span>
+        <input type="text" id="inputW" value="1200" min="1" max="8000" title="Canvas width">
+        <span class="tb-label">&times;</span>
+        <input type="text" id="inputH" value="700"  min="1" max="8000" title="Canvas height">
+        <span class="tb-label">px</span>
+        <select name="resize-canvas" id="resize-canvas" title="Resize the canvas by a percentage">
         <option value="">Resize %...</option>
         <option value="10">10%</option>
         <option value="20">20%</option>
@@ -629,7 +442,7 @@
         <option value="150">150%</option>
         <option value="200">200%</option>
     </select>
-    <select id="presetSize" title="Preset canvas sizes">
+        <select id="presetSize" title="Preset canvas sizes">
         <option value="">Preset...</option>
         <optgroup label="Common">
             <option value="640x480">640 × 480 (VGA)</option>
@@ -669,40 +482,37 @@
             <option value="512x512">512 × 512</option>
         </optgroup>
     </select>
+        <button class="tb-btn" id="btnResize" title="Apply the canvas size">Apply</button>
 
-    <button id="btnResize">Apply</button>
-        <div style="margin-left: auto;">
-        UX:
-        <label for="show-toolbox">Toolbox:</label> <input type="checkbox" name="show-toolbox" id="show-toolbox" checked />
-        <label for="ux-tabs">Tabs:</label>  <input type="checkbox" name="ux-tabs" id="ux-tabs" checked />
-        <label for="align-canvas">Centered:</label> <input type="checkbox" name="align-canvas" id="align-canvas" checked />
-        <label for="preview-canvas">Preview:</label>  <input type="checkbox" name="preview-canvas" id="preview-canvas" checked />
-        <label for="ux-contrast">Contrast:</label>  <input type="checkbox" name="ux-contrast" id="ux-contrast" />
+        <div class="view-options">
+            <span class="tb-label">View</span>
+            <label><input type="checkbox" name="show-toolbox" id="show-toolbox" checked> Tools</label>
+            <label><input type="checkbox" name="ux-tabs" id="ux-tabs" checked> Tabs</label>
+            <label><input type="checkbox" name="align-canvas" id="align-canvas" checked> Centred</label>
+            <label><input type="checkbox" name="preview-canvas" id="preview-canvas" checked> Preview</label>
+            <label><input type="checkbox" name="ux-contrast" id="ux-contrast"> Light theme</label>
         </div>
     </div>
-  <div class="canvas-scroll" id="canvasScroll">
-
-  <div class="canvas-wrapper" id="canvasWrapper">
-
-    <canvas id="main-canvas" width="1200" height="700"></canvas>
-    </div>
-    </div>
-    <div id="thumbnail-box">
-            <canvas id="thumbnail-canvas" style="margin:0px;padding:0px;"></canvas>
+    <div class="canvas-scroll" id="canvasScroll">
+        <div class="canvas-wrapper" id="canvasWrapper">
+            <canvas id="main-canvas" width="1200" height="700"></canvas>
+        </div>
     </div>
     </div>
 
-    <!-- LAYERS PANEL -->
+    <!-- RIGHT PANEL: preview + layers -->
     <div class="layers-panel">
-    <div class="layers-panel-header">
-    Layers <span>Mid-drag=move</span>
-    </div>
-    <div class="layers-list" id="layersList"></div>
-    <div class="layers-panel-footer">
-    <button id="btnNewLayer">+</button>
-    <button id="btnDupLayer">⧉</button>
-    <button id="btnDelLayer">X</button>
-    </div>
+        <div id="thumbnail-box">
+            <div class="panel-header">Preview</div>
+            <div class="thumb-wrap"><canvas id="thumbnail-canvas"></canvas></div>
+        </div>
+        <div class="panel-header">Layers <span>drag to reorder</span></div>
+        <div class="layers-list" id="layersList"></div>
+        <div class="layers-panel-footer">
+            <button id="btnNewLayer" title="New layer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New</button>
+            <button id="btnDupLayer" title="Duplicate the active layer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></svg>Copy</button>
+            <button id="btnDelLayer" title="Delete the active layer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5l1 13a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-13M10 11v6M14 11v6"/></svg>Delete</button>
+        </div>
     </div>
 
     </div>
@@ -1130,56 +940,45 @@
         this._bindKeys();
         this._bindUI();
         this._bindTabs();
+        this._bindLayerEvents();
         this._newDocument('Untitled-1');
         this._render();
-        this._bindThumbnailLayout();
-    }
-
-    // Keep the preview next to the layers panel whenever the layout changes.
-    _bindThumbnailLayout() {
-        const update = () => this._positionThumbnail();
-        window.addEventListener('resize', update);
-        if (window.ResizeObserver) {
-            const ro = new ResizeObserver(update);
-            ['.layers-panel', '.workarea-bar'].forEach(sel => {
-                const el = document.querySelector(sel);
-                if (el) ro.observe(el);
-            });
-        }
-        update();
-    }
-
-    _positionThumbnail() {
-        const box   = document.getElementById('thumbnail-box');
-        const panel = document.querySelector('.layers-panel');
-        const bar   = document.querySelector('.workarea-bar');
-        if (!box || !panel || !bar) return;
-        const p = panel.getBoundingClientRect();
-        const b = bar.getBoundingClientRect();
-        const gap = 12;
-
-        // About a third of the room left of the layers panel, 160-600px wide,
-        // and never taller than 45% of the window.
-        const room  = Math.max(0, p.left - gap * 2);
-        const ratio = (this.thumbCanvas.height / this.thumbCanvas.width) || 0.5;
-        let w = Math.min(600, Math.max(160, room * 0.35));
-        w = Math.min(w, (window.innerHeight * 0.45) / ratio);
-        w = Math.round(w);
-
-        box.style.width = w + 'px';
-        box.style.height = 'auto';
-        box.style.right = 'auto';
-        box.style.left = Math.round(p.left - gap - w + window.scrollX) + 'px';
-        box.style.top  = Math.round(b.bottom + gap + window.scrollY) + 'px';
+        this._showToolOptions();
     }
 
     /* ---------------- DOCUMENT / TAB MANAGEMENT ---------------- */
 
     _bindTabs() {
         document.getElementById('add-tab').addEventListener('click', () => {
-            this.docCount++;
-            this._newDocument(`Untitled-${this.docCount + 1}`);
+            // Like Photoshop: a new document takes the size of what is on the clipboard.
+            const size = this._clipboardSize();
+            this._newDocument(`Untitled-${this.docCount + 1}`, size ? size.w : undefined, size ? size.h : undefined);
         });
+    }
+
+    // Width/height of the clipboard contents, or null when it is empty.
+    _clipboardSize() {
+        const b = this._clipboardBounds();
+        return b ? { w: b.w, h: b.h } : null;
+    }
+
+    // Bounds of the clipboard contents at the position they were copied from.
+    _clipboardBounds() {
+        const c = this.clipboard;
+        if (!c) return null;
+        if (c.type === 'canvas' && c.canvas) {
+            return { x: c.worldX, y: c.worldY, w: c.canvas.width, h: c.canvas.height };
+        }
+        if (c.type === 'layers' && c.layers && c.layers.length) {
+            let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+            for (const l of c.layers) {
+                x1 = Math.min(x1, l.x); y1 = Math.min(y1, l.y);
+                x2 = Math.max(x2, l.x + l.canvas.width); y2 = Math.max(y2, l.y + l.canvas.height);
+            }
+            return { x: x1, y: y1, w: Math.round(x2 - x1), h: Math.round(y2 - y1) };
+        }
+        if (c.w && c.h) return { x: c.worldX || 0, y: c.worldY || 0, w: c.w, h: c.h };
+        return null;
     }
 
     // Snapshot the live editor state back into the currently active document object
@@ -1196,12 +995,14 @@
     }
 
     // Create a brand-new blank document, add its tab, and switch to it
-    _newDocument(name) {
+    _newDocument(name, width, height) {
         this._commitTransform();
         this.docCount++;
         this._saveActiveDocState();
 
-        const w = 1200, h = 700;
+        const clampSize = v => Math.max(1, Math.min(8000, Math.round(v)));
+        const w = width ? clampSize(width) : 1200;
+        const h = height ? clampSize(height) : 700;
         const doc = {
             id: `doc${this.docCount}`,
             name: name || `Untitled-${this.docCount}`,
@@ -1297,11 +1098,6 @@
         const thumbHeight = Math.floor(thumbWidth / ratio);
         this.thumbCanvas.width = thumbWidth;
         this.thumbCanvas.height = thumbHeight;
-        document.getElementById('thumbnail-box').style.height = thumbWidth / 5;
-        document.getElementById('thumbnail-box').style.width = thumbWidth / 5;
-        document.getElementById('thumbnail-canvas').style.width = thumbWidth / 5;
-        document.getElementById('thumbnail-canvas').style.height = (thumbHeight / 5) - 5;
-        this._positionThumbnail();
     }
 
     _refreshTabsUI() {
@@ -1443,38 +1239,11 @@
         }
 
         function syncBrushSettings() {
-
-            let useDock = false;
-
-            if (window.getComputedStyle(document.getElementById('dock-brush')).display === 'block') {
-                useDock = true;
-            }
-            
-            let brushType, brushColor, brushSize;
-        
-            if (useDock) {
-                // Get values from dock
-                brushType = document.getElementById('brushtype-dock').value || '1';
-                brushColor = document.getElementById('brushcolor-dock').value || '#000000';
-                brushSize = document.getElementById('brushsize-dock').value || '1';
-        
-                // Sync to top menu
-                document.getElementById('brushtype').value = brushType;
-                document.getElementById('brushcolor').value = brushColor;
-                document.getElementById('brushsize').value = brushSize;
-            } else {
-                // Get values from top menu
-                brushType = document.getElementById('brushtype').value || '1';
-                brushColor = document.getElementById('brushcolor').value || '#000000';
-                brushSize = document.getElementById('brushsize').value || '1';
-        
-                // Sync to dock
-                document.getElementById('brushtype-dock').value = brushType;
-                document.getElementById('brushcolor-dock').value = brushColor;
-                document.getElementById('brushsize-dock').value = brushSize;
-            }
-        
-            return { brushType, brushColor, brushSize };
+            return {
+                brushType:  document.getElementById('brushtype').value || '1',
+                brushColor: document.getElementById('colorPicker').value || '#000000',
+                brushSize:  document.getElementById('brushsize').value || '1'
+            };
         }
 
         const { brushType, brushColor, brushSize } = syncBrushSettings();
@@ -1700,54 +1469,55 @@
         this._refreshLayersPanel();
     });
 
-    // Top row (visibility, name, move, delete)
+    // Top row: visibility, thumbnail, name, delete
     const topRow = document.createElement('div');
     topRow.className = 'layer-item-row';
 
+    const svg = body => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+    const EYE = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+    const EYE_OFF = EYE + '<path d="M3 3l18 18"/>';
+    const TRASH = '<path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5l1 13a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-13"/>';
+
     // Visibility toggle
-    const visToggle = document.createElement('span');
-    visToggle.className = `visibility ${layer.visible ? 'visible' : 'hidden'}`;
+    const visToggle = document.createElement('button');
+    visToggle.className = 'layer-icon-btn' + (layer.visible ? '' : ' off');
+    visToggle.title = layer.visible ? 'Hide layer' : 'Show layer';
+    visToggle.innerHTML = svg(layer.visible ? EYE : EYE_OFF);
+    visToggle.onmousedown = (e) => e.stopPropagation();
     visToggle.onclick = (e) => {
         e.stopPropagation();
+        this._commitTransform();
         layer.visible = !layer.visible;
+        this._refreshLayersPanel();
         this._render();
     };
+
+    // Thumbnail (drawn by _drawLayerThumbs)
+    const thumb = document.createElement('canvas');
+    thumb.className = 'layer-thumb';
+    thumb.width = 80;
+    thumb.height = 60;
+    thumb.dataset.idx = idx;
 
     // Layer name
     const nameSpan = document.createElement('span');
     nameSpan.className = 'layer-name';
     nameSpan.textContent = layer.name;
 
-    // Move buttons
-    const moveUp = document.createElement('button');
-    moveUp.className = 'layer-move';
-    moveUp.textContent = '↑';
-    moveUp.onclick = (e) => {
-        e.stopPropagation();
-        this._moveLayerUp(idx);
-    };
-
-    const moveDown = document.createElement('button');
-    moveDown.className = 'layer-move';
-    moveDown.textContent = '↓';
-    moveDown.onclick = (e) => {
-        e.stopPropagation();
-        this._moveLayerDown(idx);
-    };
-
     // Delete button
     const deleteBtn = document.createElement('button');
-    deleteBtn.className = 'layer-delete';
-    deleteBtn.textContent = '×';
+    deleteBtn.className = 'layer-icon-btn delete';
+    deleteBtn.title = 'Delete layer';
+    deleteBtn.innerHTML = svg(TRASH);
+    deleteBtn.onmousedown = (e) => e.stopPropagation();
     deleteBtn.onclick = (e) => {
         e.stopPropagation();
         this._deleteLayer(idx);
     };
 
     topRow.appendChild(visToggle);
+    topRow.appendChild(thumb);
     topRow.appendChild(nameSpan);
-    topRow.appendChild(moveUp);
-    topRow.appendChild(moveDown);
     topRow.appendChild(deleteBtn);
 
     // Opacity row (slider underneath)
@@ -1780,72 +1550,55 @@
     item.appendChild(opacityRow);
     list.appendChild(item);
     }
+    this._drawLayerThumbs();
     }
 
     _bindLayerEvents() {
-    
+        // Drag a layer row onto another row to move it there.
         const list = document.getElementById('layersList');
-        let dragIdx = -1;
-        let dragItem = null;
-        let startY = 0;
-        
+        let dragIdx = -1, dragItem = null, startY = 0, target = null;
+
+        const rowAt = (x, y) => {
+            const el = document.elementFromPoint(x, y);
+            return el ? el.closest('#layersList .layer-item') : null;
+        };
+        const clearTarget = () => { if (target) target.classList.remove('drop-target'); target = null; };
+        const end = () => {
+            if (dragItem) dragItem.classList.remove('dragging');
+            clearTarget();
+            dragIdx = -1;
+            dragItem = null;
+        };
+
         list.addEventListener('mousedown', e => {
-        
+            if (e.button !== 0 || e.target.closest('input, button')) return;
             const item = e.target.closest('.layer-item');
-            if (item) {
-                const idx = parseInt(item.dataset.idx, 10);
-                if (!Number.isNaN(idx)) {
-                    dragIdx = idx;
-                    dragItem = item;
-                    startY = e.clientY;
-                    item.style.opacity = '0.5';
-                }
+            if (!item) return;
+            dragIdx = parseInt(item.dataset.idx, 10);
+            dragItem = item;
+            startY = e.clientY;
+        });
+
+        document.addEventListener('mousemove', e => {
+            if (dragIdx === -1) return;
+            if (Math.abs(e.clientY - startY) < 6) return;
+            dragItem.classList.add('dragging');
+            const row = rowAt(e.clientX, e.clientY);
+            if (row !== target) {
+                clearTarget();
+                if (row && row !== dragItem) { target = row; target.classList.add('drop-target'); }
             }
         });
-        
-        list.addEventListener('mousemove', e => {
-        
-            if (dragIdx !== -1 && dragItem) {
-                const dy = e.clientY - startY;
-                if (Math.abs(dy) > 5) {
-                dragItem.style.transform = `translateY(${dy}px)`;
-            }
-        }
-    });
 
-    list.addEventListener('mouseup', e => {
-    
-        if (dragIdx !== -1) {
-            const endY = e.clientY;
-            const dy = endY - startY;
-            
-            if (Math.abs(dy) > 10) {
-
-                const targetIdx = dy < 0 ? dragIdx + 1 : dragIdx - 1;
-                if (targetIdx >= 0 && targetIdx < this.layers.length) {
-                    this._moveLayerTo(dragIdx, targetIdx);
-                }
+        document.addEventListener('mouseup', () => {
+            if (dragIdx === -1) return;
+            const from = dragIdx;
+            const to = target ? parseInt(target.dataset.idx, 10) : -1;
+            end();
+            if (to >= 0 && to !== from) {
+                this._moveLayerTo(from, to);
             }
-            
-            if (dragItem) {
-                dragItem.style.opacity = '';
-                dragItem.style.transform = '';
-            }
-            dragIdx = -1;
-            dragItem = null;
-        }
-    });
-
-    list.addEventListener('mouseleave', e => {
-        if (dragIdx !== -1) {
-            if (dragItem) {
-                dragItem.style.opacity = '';
-                dragItem.style.transform = '';
-            }
-            dragIdx = -1;
-            dragItem = null;
-        }
-    });
+        });
     }
 
     _moveLayerTo(fromIdx, toIdx) {
@@ -1898,83 +1651,52 @@
                 }
             }
 
-            this.thumbCtx.clearRect(0, 0, this.thumbCanvas.width, this.thumbCanvas.height);
-            this.thumbCtx.fillStyle = '#ff0';
-            this.thumbCtx.fillRect(0, 0, this.thumbCanvas.width, this.thumbCanvas.height);
-            // Update thumbnail
-            this.thumbCtx.drawImage(
-                this.mainCanvas,    // Source canvas
-                0, 0,               // Source x,y
-                this.mainCanvas.width, this.mainCanvas.height,  // Source dimensions
-                0, 0,               // Destination x,y
-                this.thumbCanvas.width, this.thumbCanvas.height  // Destination dimensions
-            );
-
-
-        document.getElementById('thumbnail-box').style.height =this.mainCanvas.height /5; 
-        document.getElementById('thumbnail-box').style.width = this.mainCanvas.width /5; 
-
-        document.getElementById('thumbnail-canvas').style.width = this.mainCanvas.width /5; 
-        document.getElementById('thumbnail-canvas').style.height = ((this.mainCanvas.height / 5) - 5);
         }
         
+        // Preview (right panel): the layers on a light checkerboard, which shows
+        // transparent areas.
+        this._renderThumbnail();
+        this._scheduleLayerThumbs();
+
         // While rotating, show the rotation box instead of the selection
         const showSel = !this.xform;
         if (this.xform) this._drawTransformBox(this.mainCtx);
 
         // Draw selection rectangle
         if (showSel && this.sel && this.sel.w > 0 && this.sel.h > 0) {
-            this.mainCtx.strokeStyle = '#0095FF';
-            this.mainCtx.lineWidth = 2 / this.zoomLevel;
-            this.mainCtx.setLineDash([5, 5]);
-            this.mainCtx.strokeRect(
-            this.sel.x, this.sel.y,
-            this.sel.w, this.sel.h
-            );
-            this.mainCtx.setLineDash([]);
+            this._ants(this.mainCtx, c => c.rect(this.sel.x, this.sel.y, this.sel.w, this.sel.h));
         }
         
         // Draw circle selection
         if (showSel && this.selCircle && (this.selCircle.rx > 0 || this.selCircle.ry > 0)) {
-            this.mainCtx.strokeStyle = '#0095FF';
-            this.mainCtx.lineWidth = 2 / this.zoomLevel;
-            this.mainCtx.beginPath();
-            this.mainCtx.ellipse(
-            this.selCircle.cx,
-            this.selCircle.cy,
-            this.selCircle.rx,
-            this.selCircle.ry,
-            0, 0, Math.PI * 2
-            );
-            this.mainCtx.stroke();
+            const { cx, cy, rx, ry } = this.selCircle;
+            this._ants(this.mainCtx, c => c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2));
         }
         
         // Draw polygon selection (closed, or in progress with a rubber-band line to the cursor)
         if (showSel && this.selPoly && this.selPoly.points.length) {
             const pts = this.selPoly.points;
             const ctx = this.mainCtx;
-            ctx.save();
-            ctx.strokeStyle = '#0095FF';
-            ctx.lineWidth = 2 / this.zoomLevel;
-            ctx.setLineDash([5 / this.zoomLevel, 5 / this.zoomLevel]);
-            ctx.beginPath();
-            ctx.moveTo(pts[0].x, pts[0].y);
-            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-            if (this.selPoly.closed) {
-                ctx.closePath();
-            } else if (this.selPolyCursor) {
-                ctx.lineTo(this.selPolyCursor.x, this.selPolyCursor.y);
-            }
-            ctx.stroke();
+            this._ants(ctx, c => {
+                c.moveTo(pts[0].x, pts[0].y);
+                for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
+                if (this.selPoly.closed) {
+                    c.closePath();
+                } else if (this.selPolyCursor) {
+                    c.lineTo(this.selPolyCursor.x, this.selPolyCursor.y);
+                }
+            });
             if (!this.selPoly.closed) {
                 // Mark the start point: click it to close the polygon
-                ctx.setLineDash([]);
+                ctx.save();
                 const r = 4 / this.zoomLevel;
+                ctx.lineWidth = 1 / this.zoomLevel;
                 ctx.fillStyle = '#fff';
+                ctx.strokeStyle = '#000';
                 ctx.fillRect(pts[0].x - r, pts[0].y - r, r * 2, r * 2);
                 ctx.strokeRect(pts[0].x - r, pts[0].y - r, r * 2, r * 2);
+                ctx.restore();
             }
-            ctx.restore();
         }
 
         // Draw selection outline if active
@@ -1985,40 +1707,100 @@
         // Inverted selection: also outline the canvas border, since everything
         // outside the shape (up to the canvas edge) is now selected.
         if (showSel && this.selInverted && this._hasSelection()) {
-            const ctx = this.mainCtx;
-            ctx.save();
-            ctx.strokeStyle = '#0095FF';
-            ctx.lineWidth = 2 / this.zoomLevel;
-            ctx.setLineDash([5 / this.zoomLevel, 5 / this.zoomLevel]);
             const inset = 1 / this.zoomLevel;
-            ctx.strokeRect(inset, inset, this.mainCanvas.width - inset * 2, this.mainCanvas.height - inset * 2);
-            ctx.restore();
+            const W = this.mainCanvas.width, H = this.mainCanvas.height;
+            this._ants(this.mainCtx, c => c.rect(inset, inset, W - inset * 2, H - inset * 2));
         }
 
         this.mainCtx.restore();
         this._updateStatus();
     }
 
-    _drawSelectionOutline(selection, layer) {
-        const ctx = this.mainCanvas.getContext('2d');
+    // Selection outline that shows on any background: a white line with
+    // black dashes on top ("marching ants"). pathFn adds the path to ctx.
+    _ants(ctx, pathFn, dashed = true) {
+        const z = this.zoomLevel || 1;
         ctx.save();
-        ctx.strokeStyle = 'rgba(0, 120, 255, 0.9)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([6, 4]);
-    
+        ctx.beginPath();
+        pathFn(ctx);
+        ctx.lineWidth = 1.25 / z;
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#fff';
+        ctx.stroke();
+        ctx.strokeStyle = '#000';
+        if (dashed) ctx.setLineDash([4 / z, 4 / z]);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    _checkerPattern(ctx, size) {
+        const tile = document.createElement('canvas');
+        tile.width = tile.height = size * 2;
+        const t = tile.getContext('2d');
+        t.fillStyle = '#fff';
+        t.fillRect(0, 0, size * 2, size * 2);
+        t.fillStyle = '#e3e3e3';
+        t.fillRect(0, 0, size, size);
+        t.fillRect(size, size, size, size);
+        return ctx.createPattern(tile, 'repeat');
+    }
+
+    _renderThumbnail() {
+        const tc = this.thumbCtx, tw = this.thumbCanvas.width, th = this.thumbCanvas.height;
+        if (!tw || !th) return;
+        if (!this._thumbPattern) this._thumbPattern = this._checkerPattern(tc, 12);
+        tc.clearRect(0, 0, tw, th);
+        tc.fillStyle = this._thumbPattern;
+        tc.fillRect(0, 0, tw, th);
+        tc.drawImage(this.mainCanvas, 0, 0, this.mainCanvas.width, this.mainCanvas.height, 0, 0, tw, th);
+    }
+
+    // Layer thumbnails in the layers panel, redrawn at most a few times a second.
+    _scheduleLayerThumbs() {
+        if (this._layerThumbTimer) return;
+        this._layerThumbTimer = setTimeout(() => {
+            this._layerThumbTimer = null;
+            this._drawLayerThumbs();
+        }, 200);
+    }
+
+    _drawLayerThumbs() {
+        document.querySelectorAll('#layersList .layer-thumb').forEach(cv => {
+            const layer = this.layers[+cv.dataset.idx];
+            if (!layer) return;
+            const ctx = cv.getContext('2d');
+            ctx.clearRect(0, 0, cv.width, cv.height);
+            // Show the layer as it sits on the canvas
+            const W = this.mainCanvas.width, H = this.mainCanvas.height;
+            const k = Math.min(cv.width / W, cv.height / H);
+            const ox = (cv.width - W * k) / 2, oy = (cv.height - H * k) / 2;
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(ox, oy, W * k, H * k);
+            ctx.clip();
+            ctx.drawImage(layer.canvas, ox + layer.x * k, oy + layer.y * k, layer.canvas.width * k, layer.canvas.height * k);
+            ctx.restore();
+        });
+    }
+
+    // Show only the top-bar options that belong to the active tool.
+    _showToolOptions() {
+        document.querySelectorAll('.tool-options').forEach(g => {
+            g.hidden = !g.dataset.tools.split(' ').includes(this.tool);
+        });
+    }
+
+    _drawSelectionOutline(selection, layer) {
         if (selection.pixels && selection.pixels.length) {
-            this._drawPixelOutline(ctx, selection.pixels, layer);
+            this._ants(this.mainCtx, c => this._drawPixelOutline(c, selection.pixels, layer));
         } else {
             // Fallback for rectangular selections (e.g. marquee tool)
-            ctx.strokeRect(selection.x, selection.y, selection.width, selection.height);
+            this._ants(this.mainCtx, c => c.rect(selection.x, selection.y, selection.width, selection.height));
         }
-    
-        ctx.restore();
     }
 
     _drawPixelOutline(ctx, pixels, layer) {
         const pixelSet = new Set(pixels);
-        ctx.beginPath();
     
         pixelSet.forEach(pixel => {
             const [x, y] = pixel.split(',').map(Number);
@@ -2043,7 +1825,7 @@
             }
         });
     
-        ctx.stroke();
+
     }
     _resizeCanvas(w, h, percent = null) {
         this._commitTransform();
@@ -2079,13 +1861,6 @@
         }
     
         document.getElementById('statusSize').textContent = `Canvas: ${cw} × ${ch}`;
-        this._positionThumbnail();
-
-        document.getElementById('thumbnail-box').style.height =thumbWidth /5; 
-        document.getElementById('thumbnail-box').style.width = thumbWidth /5; 
-
-        document.getElementById('thumbnail-canvas').style.width = thumbWidth /5; 
-        document.getElementById('thumbnail-canvas').style.height = ((this.mainCanvas.height / 5) - 5);
 
         this._refreshLayersPanel();
         this._render();
@@ -2485,8 +2260,17 @@
     _pasteClipboard() {
         if (!this.clipboard) return;
 
+        // Where the contents go: where they were copied from, unless that does
+        // not fit this canvas (another or a new document): then top-left.
+        const cb = this._clipboardBounds();
+        const W = this.mainCanvas.width, H = this.mainCanvas.height;
+        const fits = cb && cb.x >= 0 && cb.y >= 0 && cb.x + cb.w <= W && cb.y + cb.h <= H;
+        const shiftX = (fits || !cb) ? 0 : -cb.x, shiftY = (fits || !cb) ? 0 : -cb.y;
+
         if (this.clipboard.type === 'layers') {
-            const offset = 20;
+            // Copied layers land slightly offset so the copy is visible, unless
+            // they had to be moved into this canvas.
+            const offset = fits ? 20 : 0;
             const pastedIndices = [];
             this.clipboard.layers.forEach(copied => {
                 const nl = this._addLayer(`${copied.name} copy`);
@@ -2494,8 +2278,8 @@
                 nl.canvas.height = copied.canvas.height;
                 nl.ctx = nl.canvas.getContext('2d');
                 nl.ctx.drawImage(copied.canvas, 0, 0);
-                nl.x = copied.x + offset;
-                nl.y = copied.y + offset;
+                nl.x = copied.x + offset + shiftX;
+                nl.y = copied.y + offset + shiftY;
                 nl.rotation = copied.rotation;
                 pastedIndices.push(this.layers.length - 1);
             });
@@ -2513,16 +2297,16 @@
             nl.canvas.height = this.clipboard.canvas.height;
             nl.ctx = nl.canvas.getContext('2d');
             nl.ctx.drawImage(this.clipboard.canvas, 0, 0);
-            // position the layer where it was copied from
-            nl.x = this.clipboard.worldX;
-            nl.y = this.clipboard.worldY;
+            // position the layer where it was copied from (or top-left, see above)
+            nl.x = this.clipboard.worldX + shiftX;
+            nl.y = this.clipboard.worldY + shiftY;
         } else {
             nl.canvas.width  = this.clipboard.w;
             nl.canvas.height = this.clipboard.h;
             nl.ctx = nl.canvas.getContext('2d');
             nl.ctx.putImageData(this.clipboard.data, 0, 0);
-            nl.x = this.clipboard.worldX;
-            nl.y = this.clipboard.worldY;
+            nl.x = this.clipboard.worldX + shiftX;
+            nl.y = this.clipboard.worldY + shiftY;
         }
         this._render();
     }
@@ -2753,23 +2537,18 @@
         const t = this.xform;
         const z = this.zoomLevel;
         const c = this._transformCorners();
-        ctx.save();
-        ctx.lineWidth = 1.5 / z;
-        ctx.strokeStyle = '#0095FF';
-        ctx.setLineDash([5 / z, 4 / z]);
-        ctx.beginPath();
-        ctx.moveTo(c[0].x, c[0].y);
-        for (let i = 1; i < 4; i++) ctx.lineTo(c[i].x, c[i].y);
-        ctx.closePath();
-        ctx.stroke();
-        ctx.setLineDash([]);
+        this._ants(ctx, p => {
+            p.moveTo(c[0].x, c[0].y);
+            for (let i = 1; i < 4; i++) p.lineTo(c[i].x, c[i].y);
+            p.closePath();
+        });
         const r = 6 / z;
-        ctx.beginPath();
-        ctx.arc(t.cx, t.cy, r, 0, Math.PI * 2);
-        ctx.moveTo(t.cx - r * 1.8, t.cy); ctx.lineTo(t.cx + r * 1.8, t.cy);
-        ctx.moveTo(t.cx, t.cy - r * 1.8); ctx.lineTo(t.cx, t.cy + r * 1.8);
-        ctx.stroke();
-        ctx.restore();
+        this._ants(ctx, p => {
+            p.moveTo(t.cx + r, t.cy);
+            p.arc(t.cx, t.cy, r, 0, Math.PI * 2);
+            p.moveTo(t.cx - r * 1.8, t.cy); p.lineTo(t.cx + r * 1.8, t.cy);
+            p.moveTo(t.cx, t.cy - r * 1.8); p.lineTo(t.cx, t.cy + r * 1.8);
+        }, false);
     }
 
     // Put the rotated piece into the layer.
@@ -2987,11 +2766,9 @@
 
     _bindCanvas() {
 
-        // center canvas by default
-        document.getElementById('canvasWrapper').style.margin = '0 auto';
-        document.getElementById('thumbnail-canvas').style.display = 'block';
-        document.getElementById('canvasWrapper').style.left = '-223px';
-        document.getElementById('canvasWrapper').style.top = '-12px';
+        // Centre the canvas by default (margin:auto centres it in the scroll
+        // area and still lets a large canvas scroll from its left edge).
+        document.getElementById('canvasWrapper').style.margin = 'auto';
 
         const cv = this.mainCanvas;
         // Right-click on a selection shows the selection context menu.
@@ -3025,93 +2802,35 @@
         // as pointer events instead of trying to scroll/zoom the page with it.
         cv.style.touchAction = 'none';
 
-        // Align canvas?
-        let align = document.getElementById('align-canvas');
-        align.addEventListener('click', (e) => {
-            let alignCanvas = document.getElementById('align-canvas');
-                if(alignCanvas.checked != true) {
-                document.getElementById('canvasWrapper').style.margin = '0';
-                document.getElementById('canvasWrapper').style.left = '223px';
-                document.getElementById('canvasWrapper').style.top = '-12px';
-                } else {
-                document.getElementById('canvasWrapper').style.margin = '0 auto';
-                document.getElementById('canvasWrapper').style.left = '-223px';
-                document.getElementById('canvasWrapper').style.top = '-12px';
-                }  
+        // View options
+        document.getElementById('align-canvas').addEventListener('change', e => {
+            document.getElementById('canvasWrapper').style.margin = e.target.checked ? 'auto' : '0';
         });
 
-        // Show preview?
-        let preview = document.getElementById('preview-canvas');
-        preview.addEventListener('click', (e) => {
-            let alignCanvas = document.getElementById('preview-canvas');
-                if(alignCanvas.checked != true) {
-                document.getElementById('thumbnail-canvas').style.display = 'none';
-                } else {
-                document.getElementById('thumbnail-canvas').style.display = 'block';
-                }  
+        document.getElementById('preview-canvas').addEventListener('change', e => {
+            document.getElementById('thumbnail-box').hidden = !e.target.checked;
         });
 
-        // UX contrast?
-        let contrast = document.getElementById('ux-contrast');
-        contrast.addEventListener('click', (e) => {
-            let contrast = document.getElementById('ux-contrast');
-                if(contrast.checked != true) {
-                    const allElements = document.querySelectorAll('body *');
-                    // Apply styles to each element
-                    allElements.forEach(element => {
-                        if(element.id != 'main-canvas') { 
-                            element.style.color = '#fff';
-                            element.style.backgroundColor = '#333';
-                        }
-                    });
-                } else {
-                    const allElements = document.querySelectorAll('body *');
-                    // Apply styles to each element
-                    allElements.forEach(element => {
-                        if(element.id != 'main-canvas') { 
-                            element.style.color = '#000';
-                            element.style.backgroundColor = '#b3b3b3';
-                        }
-                    });
-                }  
+        // Light theme (all colours are CSS variables, see :root and body.light)
+        document.getElementById('ux-contrast').addEventListener('change', e => {
+            document.body.classList.toggle('light', e.target.checked);
         });
 
-        const allElements1 = document.querySelectorAll('body *');
-        // Apply styles to each element
-        allElements1.forEach(element => {
-            element.style.color = '#fff';
+        // Tabs unticked: the tab bar floats compactly over the top-left of the canvas area
+        document.getElementById('ux-tabs').addEventListener('change', e => {
+            const bar = document.getElementById('tab-bar');
+            if (e.target.checked) {
+                bar.style.position = bar.style.left = bar.style.top = '';
+            } else {
+                const r = document.getElementById('canvasScroll').getBoundingClientRect();
+                bar.style.position = 'absolute';
+                bar.style.left = (r.left + 8) + 'px';
+                bar.style.top = (r.top + 8) + 'px';
+            }
         });
-      
-        // Show tabs horizontal?
-        let toolboxtab = document.getElementById('ux-tabs');
-        toolboxtab.addEventListener('click', (e) => {
-            let tabs = document.getElementById('ux-tabs');
-                if(tabs.checked == true) {
-                let select = document.getElementById('tabs');
-                let selecttabs = document.getElementById('tab-bar');
-                select.style.display = 'flex';
-                selecttabs.style.position = '';
-                selecttabs.style.left = '';
-                selecttabs.style.top = '';
-                } else {
-                let select = document.getElementById('tabs');
-                let selecttabs = document.getElementById('tab-bar');
-                select.style.display = 'inline';
-                selecttabs.style.position = 'absolute';
-                selecttabs.style.left = '104px';
-                selecttabs.style.top = '86px';
-                }  
-        });
-        
-        // Show toolbox?
-        let toolbox = document.getElementById('show-toolbox');
-        toolbox.addEventListener('click', (e) => {
-            let alignCanvas = document.getElementById('show-toolbox');
-                if(alignCanvas.checked != true) {
-                document.getElementById('dock').style.display = 'none';
-                } else {
-                document.getElementById('dock').style.display = 'block';
-                }  
+
+        document.getElementById('show-toolbox').addEventListener('change', e => {
+            document.getElementById('dock').style.display = e.target.checked ? '' : 'none';
         });
 
         cv.addEventListener('click', (e) => {
@@ -3225,9 +2944,7 @@
 
             let useDock = false;
 
-            if (window.getComputedStyle(document.getElementById('dock-fill')).display === 'block') {
-                this.color = document.getElementById('dock-fill-picker').value;
-            }
+            this.color = document.getElementById('colorPicker').value || this.color;
 
             const l = this.activeLayer; if (!l) return;
             this._ensureLayerFlattened(l);
@@ -3369,14 +3086,7 @@
         const l = this.activeLayer; if (!l) return;
         const px = x - l.x, py = y - l.y;
 
-        const brushDock = document.getElementById('dock-eraser');
-        const isVisible = window.getComputedStyle(brushDock).display === 'block';
-        let s = null;
-        if(isVisible) { 
-            s = document.getElementById('eraser-dock-size').value || this.eraserSize;
-            } else {
-            s  = document.getElementById('brushsize').value || this.eraserSize;
-        }
+        const s = document.getElementById('eraser-dock-size').value || this.eraserSize;
 
         // Only erase inside the selection, if there is one.
         const clip = this._eraserClip;
@@ -3655,7 +3365,7 @@
         this._replaceColorOriginal.getContext('2d').drawImage(layer.canvas, 0, 0);
 
         document.getElementById('replaceColorFrom').value =
-        document.getElementById('brushcolor').value || '#000000';
+        document.getElementById('colorPicker').value || '#000000';
         document.getElementById('replaceColorTo').value =
         document.getElementById('colorPicker').value || this.color || '#000000';
         document.getElementById('replaceColorTolerance').value = 20;
@@ -4518,45 +4228,9 @@
                 };
                 this.mainCanvas.style.cursor = cursors[this.tool] || 'crosshair';
                 document.getElementById('statusTool').textContent = `Tool: ${btn.title.split(' (')[0]}`;
+                this._showToolOptions();
                 this._onToolChanged();
             
-            });
-        });
-
-        document.querySelectorAll('.dock-item').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.querySelectorAll('.dock-item').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                this.tool = btn.dataset.tool;
-                const cursors = {
-                    pointer: 'default', wand: 'crosshair', brush: 'default', select: 'crosshair', selectcircle: 'crosshair', selectpoly: 'crosshair',
-                    eraser: 'cell', fill: 'crosshair', text: 'text', rotate: 'grab'
-                };
-                this.mainCanvas.style.cursor = cursors[this.tool] || 'crosshair';
-                document.getElementById('statusTool').textContent = `Tool: ${btn.title.split(' (')[0]}`;
-                this._onToolChanged();
-
-                // #dock-brush, #dock-wand, #dock-eraser, #dock-fill
-
-                document.getElementById('dock-brush').style.display = 'none';
-                document.getElementById('dock-wand').style.display = 'none';
-                document.getElementById('dock-eraser').style.display = 'none';
-                document.getElementById('dock-fill').style.display = 'none';
- 
-                switch(this.tool) {
-                    case 'brush':
-                    btn.classList.contains('active') ? document.getElementById('dock-brush').style.display = 'block' :  document.getElementById('dock-brush').style.display = 'none';
-                    break;
-                    case 'wand':
-                    btn.classList.contains('active') ? document.getElementById('dock-wand').style.display = 'block' :  document.getElementById('dock-wand').style.display = 'none';
-                    break;
-                    case 'eraser':
-                    btn.classList.contains('active') ? document.getElementById('dock-eraser').style.display = 'block' :  document.getElementById('dock-eraser').style.display = 'none';
-                    break;
-                    case 'fill':
-                    btn.classList.contains('active') ? document.getElementById('dock-fill').style.display = 'block' :  document.getElementById('dock-fill').style.display = 'none';
-                    break;
-                }
             });
         });
 
@@ -4657,6 +4331,8 @@
           
         switch(e.key.toLowerCase()) {
             case 'v': document.querySelector('[data-tool="pointer"]').click();      break;
+            case 'b': document.querySelector('[data-tool="brush"]').click();        break;
+            case 'w': document.querySelector('[data-tool="wand"]').click();         break;
             case 's': document.querySelector('[data-tool="select"]').click();       break;
             case 'c': document.querySelector('[data-tool="selectcircle"]').click(); break;
             case 'e': document.querySelector('[data-tool="eraser"]').click();       break;
