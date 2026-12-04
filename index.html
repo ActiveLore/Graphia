@@ -815,6 +815,7 @@
         <select style="display: inline-block;width:90px;" class="tb-btn" id="imageType">
             <option value="png">PNG</option>
             <option value="jpeg">JPEG</option>
+            <option value="webp">WebP</option>
             <option value="gif">GIF</option>
             <option value="avif">AVIF</option>
         </select>
@@ -846,6 +847,7 @@
         <select style="display: inline-block;width:90px;" class="tb-btn" id="imageTypeSelection">
             <option value="png">PNG</option>
             <option value="jpeg">JPEG</option>
+            <option value="webp">WebP</option>
             <option value="gif">GIF</option>
             <option value="avif">AVIF</option>
         </select>
@@ -2332,6 +2334,27 @@
             return true;
         }
 
+        // The active layer's pixels inside the selection, cropped to its bounds.
+        // Returns { canvas, bounds } or null.
+        _selectionImage() {
+            const l = this.activeLayer;
+            if (!l || !this._hasSelection()) return null;
+
+            this._ensureLayerFlattened(l);
+            const mask = this._selectionMask();
+            const b = this._selectionBounds();
+            if (!mask || !b) return null;
+
+            const tmp = document.createElement('canvas');
+            tmp.width = b.w;
+            tmp.height = b.h;
+            const tc = tmp.getContext('2d');
+            tc.drawImage(l.canvas, l.x - b.x, l.y - b.y);
+            tc.globalCompositeOperation = 'destination-in';
+            tc.drawImage(mask, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
+            return { canvas: tmp, bounds: b };
+        }
+
         _copySelection() {
 
             // Copy whole layers if any are multi-selected in the layers panel
@@ -2351,22 +2374,9 @@
                 };
             }
 
-            const l = this.activeLayer; if (!l) return;
-            if (!this._hasSelection()) return;
-
-            this._ensureLayerFlattened(l);
-            const mask = this._selectionMask();
-            const b = this._selectionBounds();
-            if (!mask || !b) return;
-
-            // Copy the active layer's pixels inside the selection shape.
-            const tmp = document.createElement('canvas');
-            tmp.width = b.w;
-            tmp.height = b.h;
-            const tc = tmp.getContext('2d');
-            tc.drawImage(l.canvas, l.x - b.x, l.y - b.y);
-            tc.globalCompositeOperation = 'destination-in';
-            tc.drawImage(mask, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
+            const piece = this._selectionImage();
+            if (!piece) return;
+            const { canvas: tmp, bounds: b } = piece;
 
             // Pasting puts the piece back exactly where it was copied from.
             this.clipboard = {
@@ -2383,50 +2393,19 @@
 
         this._render();
 
-        if (!this.sel || this.sel.w <= 0 || this.sel.h <= 0) {
-            alert('No rectangular area selected!');
+        const piece = this._selectionImage();
+        if (!piece) {
+            alert('Nothing selected!');
             return;
         }
 
         let quality = parseFloat(document.getElementById('qualitySliderSelection').value) / 100;
         let imageType = document.getElementById('imageTypeSelection').value;
+        const canvas = piece.canvas;
 
-        const l = this.activeLayer;
-        if (!l) return;
-
-        const canvas = document.createElement('canvas');
-        canvas.width = this.sel.w;
-        canvas.height = this.sel.h;
-        const ctx = canvas.getContext('2d');
-
-        ctx.drawImage(
-            l.canvas,
-            this.sel.x - l.x, this.sel.y - l.y,
-            this.sel.w, this.sel.h,
-            0, 0,
-            this.sel.w, this.sel.h
-        );
-
-        this.sel = null;
         this._deselect();
 
-        canvas.toBlob((blob) => {
-            if (!blob) {
-                alert(`Format "${imageType}" may not be supported by your browser.`);
-                return;
-            }
-
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.download = `selection_${Date.now()}.${imageType}`;
-            link.href = url;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-            this._closeSaveSelectionModal();
-
-        }, `image/${imageType}`, quality);
+        this._downloadCanvas(canvas, imageType, quality, 'selection', () => this._closeSaveSelectionModal());
     }
 
 
@@ -3502,7 +3481,7 @@
             l.ctx.filter = `grayscale(100)`;
             break;
             case 'hue':
-            l.ctx.filter = `hue-rotate(90)`;
+            l.ctx.filter = `hue-rotate(90deg)`;
             break;
             case 'invert':
             l.ctx.filter = `invert(50)`;
@@ -3701,18 +3680,17 @@
                      }
                     }
                     }  else if(method == 'lines') {
-                        for (let y = 0; y < canvas.height; y++) {
-                            for (let x = 0; x < canvas.width; x++) {
-                        const srcX = x;
-                        if (srcX >= 0 && srcX < canvas.width) {
+                        // Ruled lines: keep evenly spaced horizontal lines of the image
+                        // (each line shows the image's own pixels at that height).
+                        const spacing = 8;   // distance between lines, in px
+                        const thickness = 1; // line height, in px
+                        for (let y = 0; y < canvas.height; y += spacing) {
                             l.ctx.drawImage(
                             tempCanvas,
-                            srcX, x, 1, 1,
-                            x, Math.random() + y + (y * y), 10, 1
+                            0, y, canvas.width, thickness,
+                            0, y, canvas.width, thickness
                             );
-                      }
-                     }
-                    }
+                        }
                     } else if(method == 'confetti') {
                         for (let y = 0; y < canvas.height; y++) {
                             for (let x = 0; x < canvas.width; x++) {
@@ -4117,53 +4095,98 @@
         this._render();
     }
 
-    _openFile() {
+    // File picker filter. Extensions are listed explicitly because some file
+    // pickers (notably on Linux) hide .avif/.webp files under a bare "image/*".
+    static get IMAGE_ACCEPT() {
+        return 'image/*,.png,.jpg,.jpeg,.gif,.webp,.avif,.bmp,.ico,.svg';
+    }
+
+    // Decode an image file; calls onload(img) or shows an error.
+    _loadImageFile(file, onload) {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            onload(img);
+            URL.revokeObjectURL(url);
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(url);
+            const ext = (file.name.split('.').pop() || '').toUpperCase();
+            alert(`Could not open "${file.name}". Your browser may not support ${ext || 'this'} images.`);
+        };
+        img.src = url;
+    }
+
+    _pickImageFile(onfile) {
         const inp = document.createElement('input');
         inp.type   = 'file';
-        inp.accept = 'image/png,image/*';
+        inp.accept = Editor.IMAGE_ACCEPT;
         inp.onchange = () => {
-            const file = inp.files[0]; if (!file) return;
-            
-            // delete all layers first
-            this.layers.forEach(idx => {     
-                this._deleteLayer(idx);
-            });
-
-            const url  = URL.createObjectURL(file);
-            const img  = new Image();
-            img.onload = () => {
-                // Resize the canvas to match the opened image
-                this._resizeCanvas(img.width, img.height);
-                const nl = this._addLayer(file.name);
-                nl.ctx.drawImage(img, 0, 0);
-                URL.revokeObjectURL(url);
-                this._render();
-            };
-            img.src = url;
+            const file = inp.files[0];
+            if (file) onfile(file);
         };
         inp.click();
     }
 
+    _openFile() {
+        this._pickImageFile(file => {
+            this._loadImageFile(file, img => {
+                // Only replace the document once the image has decoded successfully
+                this.saveState();
+                this.layers = [];
+                this.activeIdx = -1;
+                this._clearSelection();
+                // Resize the canvas to match the opened image
+                this._resizeCanvas(img.naturalWidth, img.naturalHeight);
+                const nl = this._addLayer(file.name);
+                nl.ctx.drawImage(img, 0, 0);
+                this._refreshLayersPanel();
+                this._render();
+            });
+        });
+    }
+
     _importFile() {
-        const inp = document.createElement('input');
-        inp.type   = 'file';
-        inp.accept = 'image/png,image/*';
-        inp.onchange = () => {
-            const file = inp.files[0]; if (!file) return;
-            const url  = URL.createObjectURL(file);
-            const img  = new Image();
-            img.onload = () => {
+        this._pickImageFile(file => {
+            this._loadImageFile(file, img => {
                 // Import as a new layer WITHOUT resizing the canvas
                 const nl = this._addLayer(file.name);
-                nl.canvas.width = img.width;
-                nl.canvas.height = img.height;
+                nl.canvas.width = img.naturalWidth;
+                nl.canvas.height = img.naturalHeight;
                 nl.ctx.drawImage(img, 0, 0);
-                URL.revokeObjectURL(url);
                 this._render();
-            };
-            img.src = url;
-        };
-        inp.click();
+            });
+        });
+    }
+
+    // Encode a canvas and download it. Browsers silently fall back to PNG for
+    // formats they can't encode (e.g. AVIF in most browsers, GIF in all), so the
+    // file extension follows what was actually produced, and the user is told.
+    _downloadCanvas(canvas, imageType, quality, prefix, done) {
+        canvas.toBlob((blob) => {
+            if (!blob) {
+                alert(`Format "${imageType}" may not be supported by your browser.`);
+                return;
+            }
+
+            const wanted = `image/${imageType}`;
+            let ext = imageType === 'jpeg' ? 'jpg' : imageType;
+            if (blob.type && blob.type !== wanted) {
+                const got = blob.type.replace('image/', '');
+                ext = got === 'jpeg' ? 'jpg' : got;
+                alert(`Your browser can't save ${imageType.toUpperCase()} images, so it was saved as ${got.toUpperCase()} instead.`);
+            }
+
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.download = `${prefix}_${Date.now()}.${ext}`;
+            link.href = url;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            if (done) done();
+        }, `image/${imageType}`, quality);
     }
 
     _saveFile() {
@@ -4173,22 +4196,7 @@
         let quality = parseFloat(document.getElementById('qualitySlider').value) / 100;
         let imageType = document.getElementById('imageType').value;
 
-        this.mainCanvas.toBlob((blob) => {
-            if (!blob) {
-                alert(`Format "${imageType}" may not be supported by your browser.`);
-                return;
-            }
-
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.download = `image_${Date.now()}.${imageType}`;
-            link.href = url;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-            this._closeSaveModal();
-        }, `image/${imageType}`, quality);
+        this._downloadCanvas(this.mainCanvas, imageType, quality, 'image', () => this._closeSaveModal());
 
     }
 
