@@ -59,16 +59,16 @@ A browser-based layered image editor built with plain HTML5 Canvas and JavaScrip
 - Spray and Rand particle brushes for textured, scattered marks.
 - Brush presets: Soft round, Airbrush, Chalk, Charcoal, Bristle, Splatter, Leaves, Stars and Grass.
 - Abstract brushes: Old film, Film grain, Sand, Dust & specks, Scratches, Crosshatch, Halftone dots, Bubbles, Glitch, Confetti, Squiggles and Cells. Presets and abstract brushes are drawn at the size you paint with, so they stay sharp even at 2000px.
-- Custom brushes made from an image: **Load brush** turns an image file into a brush, and **Brush from selection** turns the selected part of the active layer into one. A PNG with transparency uses its transparency as the brush shape; a fully opaque image uses its darkness (black paints, white does not). The brush paints in the chosen colour, or tick **Image colours** to stamp the image with its own colours. Custom brushes are kept in the browser, so they are still there next time; **Remove brush** deletes one.
-- Adjustable brush size (1–2000px) and color for every brush type; <kbd>[</kbd> and <kbd>]</kbd> make the brush smaller or bigger.
+- Custom brushes made from an image: Load brush turns an image file into a brush, and Brush from selection turns the selected part of the active layer into one. A PNG with transparency uses its transparency as the brush shape; a fully opaque image uses its darkness (black paints, white does not). The brush paints in the chosen colour, or tick Image colours to stamp the image with its own colours. Custom brushes are kept in the browser, so they are still there next time; Remove brush deletes one.
+- Adjustable brush size (1-2000px) and color for every brush type; [ and ] make the brush smaller or bigger.
 - Pressure sensitivity via the Pointer Events API - stroke width responds to pen pressure on graphics tablets (falls back to a fixed width for mouse input). Includes smoothing to avoid an oversized dot on first pen contact.
-- Straight-line mode: hold <kbd>Shift</kbd> at any point during a brush stroke to snap the current segment into a straight line from an anchor point to your cursor, live-previewed as you drag. Toggle Shift on/off mid-stroke to mix straight and freehand segments in a single stroke.
+- Straight-line mode: hold Shift at any point during a brush stroke to snap the current segment into a straight line from an anchor point to your cursor, live-previewed as you drag. Toggle Shift on/off mid-stroke to mix straight and freehand segments in a single stroke.
 
 ### Selection & fill
 - Rectangle select and Ellipse select tools.
 - Magic wand selection by color/region.
 - Fill tool - fills the current selection (rectangle or ellipse) with the active color, or flood-fills contiguous pixels when there's no selection.
-- Copy, cut, and paste selections (<kbd>Ctrl+C</kbd> / <kbd>Ctrl+X</kbd> / <kbd>Ctrl+V</kbd>), and select-all (<kbd>Ctrl+A</kbd>).
+- Copy, cut, and paste selections (Ctrl+C / Ctrl+X / Ctrl+V), and select-all (Ctrl+A).
 - Save just the current selection out as its own image file.
 
 ### Shapes
@@ -87,8 +87,8 @@ A built-in library of vector shape templates you can stamp onto a new layer, aut
 ### Layers
 - Add, duplicate, delete, show/hide and reorder layers (drag a layer onto another to move it), each with a thumbnail and its own opacity.
 - Per-layer visibility toggle.
-- Per-layer opacity slider (0–100%).
-- Merge selected layers (<kbd>Ctrl+E</kbd>).
+- Per-layer opacity slider (0-100%).
+- Merge selected layers (Ctrl+E).
 - Drag a layer around the canvas with the middle mouse button.
 - Photoshop-style rotation tool: lifts the selected pixels (any selection type) or, with nothing selected, the whole layer. Drag outside the box to rotate (Shift snaps to 15°), drag inside it to move the selected pixels. Enter or double-click applies and clears the selection; Esc or Ctrl+Z cancels.
 - Resize an individual layer independently of the canvas.
@@ -103,22 +103,22 @@ Apply any of the following to the active layer:
 - Patterns: sine wave, tangent, cosine, square wave, sawtooth, confetti (small/large), collage
 
 ### Canvas & document management
-- Resizable canvas with a manual width/height input, percentage-based resize (10–200%), and a large library of size presets (common screen resolutions, social media formats, print sizes at 300dpi, and standard icon sizes).
+- Resizable canvas with a manual width/height input, percentage-based resize (10-200%), and a large library of size presets (common screen resolutions, social media formats, print sizes at 300dpi, and standard icon sizes).
 - Multiple documents at once via tabs, each with its own layer stack.
-- Zoom in/out (<kbd>+</kbd> / <kbd>-</kbd>) with a live zoom percentage readout.
+- Zoom in/out (+ / -) with a live zoom percentage readout.
 - Live cursor coordinate readout and canvas size in the status bar.
 - Preview of the whole image at the top of the layers panel (transparent areas show as a checkerboard).
 - Toggleable UI (View options): tool column, tab bar, canvas centring, preview, and a light theme.
 - The top bar shows the options of the active tool (brush type and size, wand tolerance, eraser size); one colour is used by the brush, fill, text and shapes.
 
 ### File I/O
-- Open a PNG/image file, replacing the current document and resizing the canvas to match (<kbd>Ctrl+O</kbd>).
+- Open a PNG/image file, replacing the current document and resizing the canvas to match (Ctrl+O).
 - Import an image as a new layer without touching canvas size or existing layers.
-- Save/export as PNG, JPEG, GIF, or AVIF, with an adjustable quality slider for lossy formats (<kbd>Ctrl+S</kbd>).
+- Save/export as PNG, JPEG, GIF, or AVIF, with an adjustable quality slider for lossy formats (Ctrl+S).
 - Save the current selection as a separate image file.
 
 ### Undo/redo
-- Full undo history (<kbd>Ctrl+Z</kbd>) covering strokes, layer edits, effects, and canvas operations.
+- Full undo history (Ctrl+Z) covering strokes, layer edits, effects, and canvas operations.
 
 ### Input support
 - Mouse, touch, and pen/stylus input via the Pointer Events API.
