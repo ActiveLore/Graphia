@@ -98,7 +98,11 @@
     .tb-btn:focus-visible, .tb-field:focus, select:focus-visible, input[type=text]:focus { border-color: var(--accent); }
     .tb-field.num, #inputW, #inputH { width: 58px; padding: 0 6px; background: var(--field); }
     .tb-btn.icon { width: 28px; padding: 0; font-size: 16px; line-height: 1; }
+    .tb-btn.icon svg.ic { margin: auto; }
+    .tb-btn:disabled { opacity: 0.4; cursor: default; background: var(--chrome-2); }
     .tb-label { color: var(--text-dim); font-size: 12px; white-space: nowrap; }
+    .tb-range { width: 80px; cursor: pointer; accent-color: var(--accent); }
+    .tb-value { min-width: 32px; }
     .tb-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-dim); white-space: nowrap; cursor: pointer; }
     select { cursor: pointer; }
     svg.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: block; }
@@ -232,6 +236,11 @@
     .layer-icon-btn.delete:hover { color: #ff6b6b; }
     .layer-opacity-row { display: flex; align-items: center; gap: 6px; padding-left: 31px; }
     .layer-opacity-slider { flex: 1; min-width: 0; cursor: pointer; accent-color: var(--accent); }
+    .layer-blend {
+        width: 86px; height: 22px; flex-shrink: 0; padding: 0 4px; font-size: 11px;
+        background: var(--chrome-2); color: var(--text); border: 1px solid transparent; border-radius: 4px;
+    }
+    .layer-blend:hover { background: var(--chrome-3); }
     .layer-opacity-value { font-size: 11px; color: var(--text-dim); min-width: 32px; text-align: right; flex-shrink: 0; }
 
     .layers-panel-footer { padding: 8px; display: flex; gap: 6px; border-top: 1px solid var(--border); }
@@ -338,6 +347,8 @@
             <button class="tb-btn" id="btnImport" title="Import image as a new layer (keeps the canvas size)">Import</button>
             <button class="tb-btn" id="btnSave" title="Save image (Ctrl+S)">Save</button>
             <button class="tb-btn" id="btnSaveSel" title="Save the selection as an image">Save selection</button>
+            <button class="tb-btn icon" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+            <button class="tb-btn icon" id="btnRedo" title="Redo (Ctrl+Y or Ctrl+Shift+Z)" aria-label="Redo" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
         </div>
         <div class="toolbar-sep"></div>
         <div class="tb-group" title="Colour for the brush, fill, text and shapes">
@@ -395,6 +406,9 @@
         <option value="1500">1500</option>
         <option value="2000">2000</option>
     </select>
+            <label class="tb-label" for="brushopacity">Opacity</label>
+            <input type="range" id="brushopacity" class="tb-range" min="1" max="100" value="100" title="Brush opacity (keys 1-9 and 0)">
+            <span class="tb-label tb-value" id="brushopacityValue">100%</span>
             <label class="tb-check" id="brushImageColoursWrap" title="Paint with the brush image's own colours instead of the chosen colour" hidden>
                 <input type="checkbox" id="brushImageColours"> Image colours
             </label>
@@ -506,6 +520,7 @@
         <div class="tool-btn" data-tool="fill" title="Fill (F)" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m4.5 11.5 7-7 7.5 7.5-6.3 6.3a1.6 1.6 0 0 1-2.2 0l-6-6z"/><path d="M4.5 11.5h14.5"/><path d="M20.5 15.5s1.6 2.1 1.6 3.2a1.6 1.6 0 0 1-3.2 0c0-1.1 1.6-3.2 1.6-3.2z"/></svg></div>
         <div class="tool-btn" data-tool="text" title="Text (T)" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V4.5h14V7M12 4.5v15M9 19.5h6"/></svg></div>
         <div class="tool-sep"></div>
+        <div class="tool-btn" data-tool="eyedropper" title="Eyedropper (I) - click to pick a colour from the image; Alt+click does the same with the brush, fill, text and eraser" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg></div>
         <div class="tool-btn" data-tool="rotate" title="Rotate (R) - drag outside the box to rotate, inside to move" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20.5 3.5v5h-5"/></svg></div>
     </nav>
 
@@ -612,6 +627,7 @@
     <span id="statusLayer">Layer: -</span>
     <span id="statusRotate"></span>
     <span id="statusZoom">Zoom: 100%</span>
+    <span id="statusMsg" aria-live="polite"></span>
     </footer>
 
     </div>
@@ -780,11 +796,22 @@
     globalThis.ns_setupCallback = () => {};
     }
 
+    // Layer blend modes: [canvas composite operation, name]
+    const Graphia_BLEND_MODES = [
+        ['source-over', 'Normal'],   ['multiply', 'Multiply'],     ['screen', 'Screen'],
+        ['overlay', 'Overlay'],      ['soft-light', 'Soft light'], ['hard-light', 'Hard light'],
+        ['darken', 'Darken'],        ['lighten', 'Lighten'],       ['color-dodge', 'Colour dodge'],
+        ['color-burn', 'Colour burn'], ['difference', 'Difference'], ['exclusion', 'Exclusion'],
+        ['hue', 'Hue'],              ['saturation', 'Saturation'], ['color', 'Colour'],
+        ['luminosity', 'Luminosity'],
+    ];
+
     class Layer {
         constructor(w, h, name) {
             this.name    = name || 'Layer';
             this.visible = true;
             this.opacity = 1;
+            this.blend   = 'source-over';   // blend mode (canvas composite operation)
             this.x       = 0;
             this.y       = 0;
             this.rotation = 0; // radians
@@ -844,6 +871,7 @@
             
             // Undo stack
             this.undoStack = [];
+            this.redoStack = [];
             this.maxUndoSteps = 10;
             
             // Circle selection
@@ -1031,6 +1059,7 @@
         this._bindLayerEvents();
         this._initBrushes();
         this._newDocument('Untitled-1');
+        this._initAutosave();
         this._render();
         this._showToolOptions();
     }
@@ -1077,6 +1106,7 @@
         doc.layers        = this.layers;
         doc.activeIdx      = this.activeIdx;
         doc.undoStack       = this.undoStack;
+        doc.redoStack       = this.redoStack;
         doc.zoomLevel       = this.zoomLevel;
         doc.width           = this.mainCanvas.width;
         doc.height          = this.mainCanvas.height;
@@ -1098,6 +1128,7 @@
             layers: [],
             activeIdx: -1,
             undoStack: [],
+            redoStack: [],
             zoomLevel: 1.0,
             width: w,
             height: h,
@@ -1111,6 +1142,7 @@
         this.layers = doc.layers;
         this.activeIdx = doc.activeIdx;
         this.undoStack = doc.undoStack;
+        this.redoStack = doc.redoStack;
         this.zoomLevel = doc.zoomLevel;
         this.selectedLayers = doc.selectedLayers;
         this.mainCanvas.width = w;
@@ -1119,10 +1151,13 @@
         this._addLayer('Background');
         doc.layers = this.layers;
         doc.activeIdx = this.activeIdx;
+        // a new document starts with nothing to undo (not even its background layer)
+        this.undoStack.length = 0;
 
         this._refreshTabsUI();
         this._refreshLayersPanel();
         this._updateCanvasSizeUI();
+        this._updateUndoButtons();
         this._render();
     }
 
@@ -1139,6 +1174,7 @@
         this.layers = doc.layers;
         this.activeIdx = doc.activeIdx;
         this.undoStack = doc.undoStack;
+        this.redoStack = doc.redoStack || (doc.redoStack = []);
         this.zoomLevel = doc.zoomLevel;
         this.selectedLayers = doc.selectedLayers || [];
         this.mainCanvas.width = doc.width;
@@ -1155,6 +1191,7 @@
         this._refreshTabsUI();
         this._refreshLayersPanel();
         this._updateCanvasSizeUI();
+        this._updateUndoButtons();
         this._render();
     }
 
@@ -1190,6 +1227,7 @@
     }
 
     _refreshTabsUI() {
+        this._scheduleAutosave();
         const tabsEl = document.getElementById('tabs');
         tabsEl.innerHTML = '';
 
@@ -1293,16 +1331,24 @@
 
         this.straightLineAnchor = { ...this.lastPos };
         this._prevShiftKey = this.shiftKey;
+        // The stroke is painted on its own canvas and put on the layer when it is
+        // finished, at the brush opacity. So a stroke crossing itself does not get
+        // darker, as in other editors. The canvas is clipped to the selection.
+        this._stroke = null;
+        this._strokeSnapshot = null;
         if (layer) {
-            this._strokeSnapshot = layer.ctx.getImageData(0, 0, layer.canvas.width, layer.canvas.height);
-        } else {
-            this._strokeSnapshot = null;
+            const c = document.createElement('canvas');
+            c.width = layer.canvas.width;
+            c.height = layer.canvas.height;
+            const g = c.getContext('2d');
+            const clip = this._selectionClipPath(layer);
+            if (clip) g.clip(clip.path, clip.rule);
+            const op = parseInt(document.getElementById('brushopacity').value, 10);
+            this._stroke = { layer, canvas: c, ctx: g, opacity: (op > 0 ? Math.min(op, 100) : 100) / 100 };
+            this._strokeSnapshot = g.getImageData(0, 0, c.width, c.height);
         }
 
         this._smoothPoints = [{ ...this.lastPos }];
-
-        // Keep the stroke inside the selection, if there is one.
-        if (layer) this._beginSelectionClip(layer);
 
         this._firstPressureSample = true;
         this._smoothedPressure = 0.5;
@@ -1320,8 +1366,8 @@
         e.preventDefault(); // Prevent scrolling on touch devices
         this.tool = 'brush';
         const layer = this.activeLayer;
-        if (!layer) return;
-        const ctx = layer.ctx;
+        if (!layer || !this._stroke) return;
+        const ctx = this._stroke.ctx;
         const { x: cx, y: cy } = this._canvasXY(e);
         const x = cx - layer.x, y = cy - layer.y;
 
@@ -1447,6 +1493,17 @@
     stopDrawing() {
         // the undo step was saved when the stroke started
         this._endSelectionClip();
+        const st = this._stroke;
+        if (st) {
+            const g = st.layer.ctx;
+            g.save();
+            g.setTransform(1, 0, 0, 1, 0, 0);
+            g.globalAlpha = st.opacity;
+            g.globalCompositeOperation = 'source-over';
+            g.drawImage(st.canvas, 0, 0);
+            g.restore();
+            this._stroke = null;
+        }
         this.isDrawing = false;
         this._strokeSnapshot = null;
         this.straightLineAnchor = null;
@@ -1503,6 +1560,7 @@
 
         const typeSel = document.getElementById('brushtype');
         typeSel.addEventListener('change', () => this._updateBrushControls());
+        document.getElementById('brushopacity').addEventListener('input', e => this._setBrushOpacity(e.target.value));
         document.getElementById('btnBrushLoad').addEventListener('click', () => {
             const f = document.getElementById('brushFile');
             f.value = '';
@@ -1539,6 +1597,12 @@
             this._updateBrushControls();
         });
         this._updateBrushControls();
+    }
+
+    _setBrushOpacity(pct) {
+        const el = document.getElementById('brushopacity');
+        el.value = pct;
+        document.getElementById('brushopacityValue').textContent = `${el.value}%`;
     }
 
     // The tip for a brush type value, or null for the basic brushes.
@@ -2060,6 +2124,8 @@
         layer.x = original.x;
         layer.y = original.y;
         layer.rotation = original.rotation;
+        layer.opacity = original.opacity;
+        layer.blend = original.blend;
         
         this.layers.splice(idx + 1, 0, layer);
         this.activeIdx = idx + 1;
@@ -2098,7 +2164,148 @@
         }
     }
 
+    /* ------------ AUTOSAVE ------------
+       The open documents (layers, names, opacity, blend modes) are kept in the
+       browser's IndexedDB, a second or so after each change, and come back when
+       Graphia is opened again. Nothing leaves the computer. Undo history is not
+       kept. */
+
+    _idb() {
+        if (!this._idbPromise) {
+            this._idbPromise = new Promise((resolve, reject) => {
+                if (!window.indexedDB) { reject(new Error('no IndexedDB')); return; }
+                const req = indexedDB.open('graphia', 1);
+                req.onupgradeneeded = () => req.result.createObjectStore('state');
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+        return this._idbPromise;
+    }
+
+    async _idbRun(mode, fn) {
+        const db = await this._idb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction('state', mode);
+            const req = fn(tx.objectStore('state'));
+            tx.oncomplete = () => resolve(req && req.result);
+            tx.onerror = tx.onabort = () => reject(tx.error);
+        });
+    }
+
+    async _initAutosave() {
+        // a pointer held down means an edit is in progress: wait with saving
+        document.addEventListener('pointerdown', () => { this._pointerHeld = true; }, true);
+        document.addEventListener('pointerup', () => { this._pointerHeld = false; }, true);
+        document.addEventListener('pointercancel', () => { this._pointerHeld = false; }, true);
+        // save right away when the tab is hidden or closed
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden' && this._autosaveTimer) this._autosave(true);
+        });
+        window.addEventListener('pagehide', () => { if (this._autosaveTimer) this._autosave(true); });
+
+        try {
+            await this._restoreSession();
+        } catch (e) {
+            console.warn('Graphia: could not restore the last session', e);
+        }
+        this._autosaveReady = true;
+        this._scheduleAutosave();
+    }
+
+    _scheduleAutosave() {
+        if (this._restoring) return;
+        clearTimeout(this._autosaveTimer);
+        this._autosaveTimer = setTimeout(() => this._autosave(), 1200);
+    }
+
+    async _autosave(now = false) {
+        clearTimeout(this._autosaveTimer);
+        this._autosaveTimer = null;
+        if (!this._autosaveReady) { this._scheduleAutosave(); return; }
+        // not in the middle of a stroke, drag or rotation
+        if (!now && (this.isDrawing || this.xform || this._pointerHeld)) { this._scheduleAutosave(); return; }
+        if (this._autosaving) { this._autosaveAgain = true; return; }
+        this._autosaving = true;
+        try {
+            this._saveActiveDocState();
+            const png = c => new Promise(res => c.width && c.height ? c.toBlob(res, 'image/png') : res(null));
+            const docs = [];
+            for (const d of this.documents) {
+                const layers = [];
+                for (const l of d.layers) {
+                    layers.push({
+                        name: l.name, visible: l.visible, opacity: l.opacity ?? 1, blend: l.blend || 'source-over',
+                        x: l.x, y: l.y, rotation: l.rotation || 0,
+                        w: l.canvas.width, h: l.canvas.height, png: await png(l.canvas)
+                    });
+                }
+                docs.push({ name: d.name, width: d.width, height: d.height, activeIdx: d.activeIdx, zoomLevel: d.zoomLevel, layers });
+            }
+            const session = { version: 1, savedAt: Date.now(), activeDocIdx: this.activeDocIdx, docCount: this.docCount, docs };
+            await this._idbRun('readwrite', st => st.put(session, 'session'));
+        } catch (e) {
+            console.warn('Graphia: autosave failed', e);
+            this._flash('Autosave failed: the browser may be out of storage space');
+        } finally {
+            this._autosaving = false;
+            if (this._autosaveAgain) { this._autosaveAgain = false; this._scheduleAutosave(); }
+        }
+    }
+
+    // Bring back the documents of the last session, unless something was already
+    // drawn in the meantime.
+    async _restoreSession() {
+        const s = await this._idbRun('readonly', st => st.get('session'));
+        if (!s || s.version !== 1 || !Array.isArray(s.docs) || !s.docs.length) return;
+        if (this.documents.length !== 1 || this.undoStack.length > 0 || this.layers.length !== 1) return;
+
+        const docs = [];
+        for (const d of s.docs) {
+            if (!d || !Array.isArray(d.layers)) continue;
+            const layers = [];
+            for (const L of d.layers) {
+                const layer = new Layer(Math.max(1, L.w | 0), Math.max(1, L.h | 0), String(L.name || 'Layer'));
+                layer.visible = L.visible !== false;
+                layer.opacity = typeof L.opacity === 'number' ? L.opacity : 1;
+                layer.blend = Graphia_BLEND_MODES.some(([v]) => v === L.blend) ? L.blend : 'source-over';
+                layer.x = +L.x || 0;
+                layer.y = +L.y || 0;
+                layer.rotation = +L.rotation || 0;
+                if (L.png) {
+                    const bmp = await createImageBitmap(L.png);
+                    layer.ctx.drawImage(bmp, 0, 0);
+                    bmp.close && bmp.close();
+                }
+                layers.push(layer);
+            }
+            if (!layers.length) continue;
+            this.docCount++;
+            docs.push({
+                id: `doc${this.docCount}`, name: String(d.name || `Untitled-${this.docCount}`), layers,
+                activeIdx: Math.min(Math.max(0, d.activeIdx | 0), layers.length - 1),
+                undoStack: [], redoStack: [], zoomLevel: +d.zoomLevel || 1,
+                width: Math.max(1, d.width | 0), height: Math.max(1, d.height | 0), selectedLayers: []
+            });
+        }
+        if (!docs.length) return;
+        // checked again: drawing may have started while the images were loading
+        if (this.documents.length !== 1 || this.undoStack.length > 0 || this.layers.length !== 1) return;
+
+        this._restoring = true;
+        try {
+            this.docCount = Math.max(this.docCount, s.docCount | 0);
+            this.documents = docs;
+            this.activeDocIdx = -1;   // nothing to save back into
+            this._switchToDoc(Math.min(Math.max(0, s.activeDocIdx | 0), docs.length - 1));
+        } finally {
+            this._restoring = false;
+        }
+        this._flash('Your work from last time is back (autosave)');
+    }
+
     _refreshLayersPanel() {
+        this._scheduleAutosave();
         const list = document.getElementById('layersList');
         list.innerHTML = '';
         
@@ -2200,12 +2407,29 @@
     opacitySlider.value = pct;
     opacitySlider.title = 'Layer opacity';
     opacitySlider.onmousedown = (e) => e.stopPropagation();
+    opacitySlider.onpointerdown = () => this.saveState();   // one undo step per drag
     opacitySlider.oninput = (e) => {
         layer.opacity = parseInt(e.target.value, 10) / 100;
         opacityLabel.textContent = `${e.target.value}%`;
         this._render();
+        this._scheduleAutosave();
     };
 
+    // Blend mode: how this layer mixes with the layers below it
+    const blendSel = document.createElement('select');
+    blendSel.className = 'layer-blend';
+    blendSel.title = 'Blend mode: how this layer mixes with the layers below';
+    for (const [value, label] of Graphia_BLEND_MODES) blendSel.appendChild(new Option(label, value));
+    blendSel.value = layer.blend || 'source-over';
+    blendSel.onmousedown = (e) => e.stopPropagation();
+    blendSel.onclick = (e) => e.stopPropagation();
+    blendSel.onchange = (e) => {
+        this.saveState();
+        layer.blend = e.target.value;
+        this._render();
+    };
+
+    opacityRow.appendChild(blendSel);
     opacityRow.appendChild(opacitySlider);
     opacityRow.appendChild(opacityLabel);
 
@@ -2291,24 +2515,18 @@
             const layer = this.layers[i];
             
             if (layer.visible) {
-                this.mainCtx.save();
-                
-                // Apply layer transformations
-                this.mainCtx.translate(layer.x, layer.y);
-                if (layer.rotation) {
-                    this.mainCtx.rotate(layer.rotation);
+                this._drawLayer(this.mainCtx, layer);
+
+                // A brush stroke in progress is shown on top of its layer
+                if (this._stroke && this._stroke.layer === layer) {
+                    this._drawLayer(this.mainCtx, layer, this._stroke.canvas, this._stroke.opacity);
                 }
-                this.mainCtx.globalAlpha = (layer.opacity ?? 1);
-                
-                // Draw the layer
-                this.mainCtx.drawImage(layer.canvas, 0, 0);
-                
-                this.mainCtx.restore();
 
                 // A piece being rotated is drawn with its own layer
                 if (this.xform && this.xform.layer === layer) {
                     this.mainCtx.save();
                     this.mainCtx.globalAlpha = (layer.opacity ?? 1);
+                    this.mainCtx.globalCompositeOperation = layer.blend || 'source-over';
                     this._drawTransformPiece(this.mainCtx);
                     this.mainCtx.restore();
                 }
@@ -2406,6 +2624,66 @@
         t.fillRect(0, 0, size, size);
         t.fillRect(size, size, size, size);
         return ctx.createPattern(tile, 'repeat');
+    }
+
+    // Draw one layer the way it shows on the canvas: position, rotation, opacity
+    // and blend mode. `img` replaces the layer's pixels (used for a stroke in
+    // progress), `alpha` multiplies the layer opacity.
+    _drawLayer(ctx, layer, img = layer.canvas, alpha = 1) {
+        ctx.save();
+        ctx.translate(layer.x, layer.y);
+        if (layer.rotation) ctx.rotate(layer.rotation);
+        ctx.globalAlpha = (layer.opacity ?? 1) * alpha;
+        ctx.globalCompositeOperation = layer.blend || 'source-over';
+        ctx.drawImage(img, 0, 0);
+        ctx.restore();
+    }
+
+    // Eyedropper: take the colour of the image (all visible layers) at x, y.
+    // Transparent spots are skipped.
+    _pickColor(x, y) {
+        if (x < 0 || y < 0 || x >= this.mainCanvas.width || y >= this.mainCanvas.height) return false;
+        if (!this._pickCanvas) {
+            this._pickCanvas = document.createElement('canvas');
+            this._pickCanvas.width = this._pickCanvas.height = 1;
+        }
+        const g = this._pickCanvas.getContext('2d', { willReadFrequently: true });
+        g.clearRect(0, 0, 1, 1);
+        g.save();
+        g.translate(-Math.floor(x), -Math.floor(y));
+        this._drawLayers(g);
+        g.restore();
+        const [r, gr, b, a] = g.getImageData(0, 0, 1, 1).data;
+        if (!a) return false;
+        const hex = '#' + [r, gr, b].map(v => v.toString(16).padStart(2, '0')).join('');
+        const picker = document.getElementById('colorPicker');
+        picker.value = hex;
+        this.color = hex;
+        this._flash(`Colour ${hex}`);
+        return true;
+    }
+
+    // A short message in the status bar.
+    _flash(text) {
+        const el = document.getElementById('statusMsg');
+        if (!el) return;
+        el.textContent = text;
+        clearTimeout(this._flashTimer);
+        this._flashTimer = setTimeout(() => { el.textContent = ''; }, 4000);
+    }
+
+    // All visible layers, bottom to top.
+    _drawLayers(ctx, layers = this.layers) {
+        for (const l of layers) if (l.visible) this._drawLayer(ctx, l);
+    }
+
+    // The finished image (layers only, no selection outline), as a new canvas.
+    _flatCanvas() {
+        const c = document.createElement('canvas');
+        c.width = this.mainCanvas.width;
+        c.height = this.mainCanvas.height;
+        this._drawLayers(c.getContext('2d'));
+        return c;
     }
 
     _renderThumbnail() {
@@ -3009,17 +3287,7 @@
             const w = this.mainCanvas.width;
             const h = this.mainCanvas.height;
             const merged = new Layer(w, h, 'Merged');
-            this.layers.forEach(l => {
-                if (!l.visible) return;
-                merged.ctx.save();
-                merged.ctx.translate(l.x, l.y);
-                if (l.rotation) {
-                    merged.ctx.rotate(l.rotation);
-                }
-                merged.ctx.globalAlpha = (l.opacity ?? 1);
-                merged.ctx.drawImage(l.canvas, 0, 0);
-                merged.ctx.restore();
-            });
+            this._drawLayers(merged.ctx);
             this.layers    = [merged];
             this.activeIdx = 0;
             this._refreshLayersPanel();
@@ -3635,7 +3903,14 @@
         }
         
         if (e.button !== 0) return;
-        
+
+        // Alt+click picks a colour while painting, filling, erasing or writing text
+        if (e.altKey && ['brush', 'fill', 'text', 'eraser'].includes(this.tool)) {
+            e.preventDefault();
+            this._pickColor(x, y);
+            return;
+        }
+
         switch (this.tool) {
         case 'pointer':
             this._moveToolDown(e, x, y);
@@ -3714,6 +3989,12 @@
         this._openTextModal();
         break;
 
+        case 'eyedropper':
+        cv.setPointerCapture(e.pointerId);
+        this._picking = true;
+        this._pickColor(x, y);
+        break;
+
         case 'rotate':
         this._transformPointerDown(e, x, y);
         break;
@@ -3738,6 +4019,11 @@
         this.dragLayer.x = x - this.dragOffX;
         this.dragLayer.y = y - this.dragOffY;
         this._render();
+        return;
+    }
+
+    if (this.tool === 'eyedropper' && this._picking) {
+        this._pickColor(x, y);
         return;
     }
 
@@ -3803,6 +4089,8 @@
         if (this.tool === 'pointer') {
             this._moveToolUp();
         }
+
+        this._picking = false;
         
         if (cv.hasPointerCapture && cv.hasPointerCapture(e.pointerId)) {
             cv.releasePointerCapture(e.pointerId);
@@ -3973,17 +4261,18 @@
         }
 
         switch(effect) {
+            // flips put the flipped copy on a new layer; the original stays as it is
             case 'fliph':
-            this._flipHorizontal(layer);
+            this._flipToNewLayer('h');
             break;
             case 'flipv':
-            this._flipVertical(layer);
+            this._flipToNewLayer('v');
             break;
             case 'flip90cw':
-            this._flipDegree(layer,90);
+            this._flipToNewLayer(90);
             break;
             case 'flip90ccw':
-            this._flipDegree(layer,270);
+            this._flipToNewLayer(270);
             break;
             case 'filllayer':
             this._fillLayer(layer);
@@ -4189,27 +4478,51 @@
         this._render();
     }
 
-    _flipHorizontal(l) {
-        l.ctx.save();
-        l.ctx.translate(l.canvas.width, 0);
-        l.ctx.scale(-1, 1);
-        l.ctx.drawImage(l.canvas, 0, 0);
-        l.ctx.restore();
-    }
+    // Flip or turn the selected pixels (or, with nothing selected, the whole active
+    // layer) onto a new layer right above it. The original is left as it is.
+    // `how`: 'h' = mirror left-right, 'v' = upside down, 90 / 270 = quarter turn
+    // clockwise / anticlockwise. The copy stays in place; a quarter turn turns it
+    // around its centre. The undo step was already saved by _effects.
+    _flipToNewLayer(how) {
+        const src = this.activeLayer;
+        if (!src) return;
 
-    _flipVertical(l) {
-        l.ctx.save();
-        l.ctx.scale(1, -1);
-        l.ctx.drawImage(l.canvas, 0, -l.canvas.height);  // Draw flipped
-        l.ctx.restore();
-    }
+        let piece, b;
+        if (this._hasSelection()) {
+            const sel = this._selectionImage();
+            if (!sel) return;
+            piece = sel.canvas;
+            b = sel.bounds;
+        } else {
+            this._ensureLayerFlattened(src);
+            piece = src.canvas;
+            b = { x: src.x, y: src.y, w: src.canvas.width, h: src.canvas.height };
+        }
 
-    _flipDegree(l, deg) {
-        l.ctx.save();
-        l.ctx.translate(l.canvas.width / 2, l.canvas.height / 2); 
-        l.ctx.rotate(deg * Math.PI / 180);  // Convert degrees to radians
-        l.ctx.drawImage(l.canvas, -l.canvas.width / 2, -l.canvas.height / 2);
-        l.ctx.restore();
+        const turn = how === 90 || how === 270;
+        const w = turn ? b.h : b.w, h = turn ? b.w : b.h;
+        const names = { h: 'flipped horizontally', v: 'flipped vertically', 90: 'turned 90° cw', 270: 'turned 90° ccw' };
+        const layer = new Layer(w, h, `${src.name} ${names[how]}`);
+        const g = layer.ctx;
+        g.save();
+        if (how === 'h') { g.translate(w, 0); g.scale(-1, 1); }
+        else if (how === 'v') { g.translate(0, h); g.scale(1, -1); }
+        else { g.translate(w / 2, h / 2); g.rotate(how * Math.PI / 180); g.translate(-b.w / 2, -b.h / 2); }
+        g.drawImage(piece, 0, 0);
+        g.restore();
+
+        // same place (a quarter turn keeps the same centre), same look
+        layer.x = Math.round(b.x + (b.w - w) / 2);
+        layer.y = Math.round(b.y + (b.h - h) / 2);
+        layer.opacity = src.opacity;
+        layer.blend = src.blend;
+
+        this.layers.splice(this.activeIdx + 1, 0, layer);
+        this.activeIdx = this.activeIdx + 1;
+        this.selectedLayers = [];
+        this._clearSelection();
+        this._refreshLayersPanel();
+        this._updateStatus();
     }
     
     _fillLayer(l) {
@@ -4952,7 +5265,8 @@
         let quality = parseFloat(document.getElementById('qualitySlider').value) / 100;
         let imageType = document.getElementById('imageType').value;
 
-        this._downloadCanvas(this.mainCanvas, imageType, quality, 'image', () => this._closeSaveModal());
+        // the layers only: the canvas on screen also shows the selection outline
+        this._downloadCanvas(this._flatCanvas(), imageType, quality, 'image', () => this._closeSaveModal());
 
     }
 
@@ -4975,7 +5289,7 @@
                 this.tool = btn.dataset.tool;
                 const cursors = {
                     pointer: 'move', wand: 'crosshair', brush: 'default', select: 'crosshair', selectcircle: 'crosshair', selectpoly: 'crosshair',
-                    eraser: 'cell', fill: 'crosshair', text: 'text', rotate: 'grab'
+                    eraser: 'cell', fill: 'crosshair', text: 'text', rotate: 'grab', eyedropper: 'crosshair'
                 };
                 this.mainCanvas.style.cursor = cursors[this.tool] || 'crosshair';
                 document.getElementById('statusTool').textContent = `Tool: ${btn.title.split(' (')[0]}`;
@@ -5067,7 +5381,8 @@
                     case 'i': e.preventDefault(); this._minimalEffect("invert", this.activeLayer); break;
                     case 'v': e.preventDefault(); this._pasteClipboard(); break;
                     case 'x': e.preventDefault(); this._cutSelection();   break;
-                    case 'z': e.preventDefault(); this.undo();            break;
+                    case 'z': e.preventDefault(); e.shiftKey ? this.redo() : this.undo(); break;
+                    case 'y': e.preventDefault(); this.redo();            break;
                     case 'e': e.preventDefault(); this._mergeSelectedLayers(); break;
                     case 'a':
                     e.preventDefault();
@@ -5079,7 +5394,15 @@
             }
             return;
         }
-          
+        // typing in a text or number field is not a shortcut
+        if (e.target.matches && e.target.matches('input:not([type=range]):not([type=checkbox]):not([type=color]), textarea')) return;
+
+        // 1 ... 9 = brush opacity 10% ... 90%, 0 = 100%
+        if (/^[0-9]$/.test(e.key) && this.tool === 'brush' && !e.altKey) {
+            this._setBrushOpacity(e.key === '0' ? 100 : parseInt(e.key, 10) * 10);
+            return;
+        }
+
         switch(e.key.toLowerCase()) {
             case 'v': document.querySelector('[data-tool="pointer"]').click();      break;
             case 'b': document.querySelector('[data-tool="brush"]').click();        break;
@@ -5090,6 +5413,7 @@
             case 'f': document.querySelector('[data-tool="fill"]').click();         break;
             case 't': document.querySelector('[data-tool="text"]').click();         break;
             case 'r': document.querySelector('[data-tool="rotate"]').click();       break;
+            case 'i': document.querySelector('[data-tool="eyedropper"]').click();   break;
             case 'p': document.querySelector('[data-tool="selectpoly"]').click();   break;
             case '[':
             case ']': {
@@ -5126,6 +5450,8 @@
 
         document.getElementById('btnOpen').addEventListener('click', () => this._openFile());
         document.getElementById('btnImport').addEventListener('click', () => this._importFile());
+        document.getElementById('btnUndo').addEventListener('click', () => this.undo());
+        document.getElementById('btnRedo').addEventListener('click', () => this.redo());
         
         document.getElementById('btnResize').addEventListener('click', () => {
 
@@ -5240,54 +5566,69 @@
     saveState() {
         // Any other edit first applies a rotation in progress.
         this._commitTransform();
-    
-        const state = {
+        this.undoStack.push(this._snapshot());
+        if (this.undoStack.length > this.maxUndoSteps) this.undoStack.shift();
+        // a new edit: what was undone can no longer be redone
+        this.redoStack.length = 0;
+        this._updateUndoButtons();
+        this._scheduleAutosave();
+    }
+
+    // A copy of the layers, for undo and redo.
+    _snapshot() {
+        return {
             layers: this.layers.map(layer => {
                 const copy = new Layer(layer.canvas.width, layer.canvas.height, layer.name);
                 copy.visible = layer.visible;
+                copy.opacity = layer.opacity;
+                copy.blend = layer.blend;
                 copy.x = layer.x;
                 copy.y = layer.y;
                 copy.rotation = layer.rotation;
-                copy.ctx = copy.canvas.getContext('2d');
                 copy.ctx.drawImage(layer.canvas, 0, 0);
                 return copy;
             }),
             activeIdx: this.activeIdx,
-            tool: this.tool,
-            color: this.color,
             zoomLevel: this.zoomLevel
         };
-        
-        this.undoStack.push(state);
-        
-        // Limit stack size
-        if (this.undoStack.length > this.maxUndoSteps) {
-            this.undoStack.shift();
-        }
     }
 
-    undo() {
-        // Ctrl+Z during a rotation cancels it.
-        if (this.xform) { this._cancelTransform(); return; }
-        if (this.undoStack.length === 0) return;
-        
-        const state = this.undoStack.pop();
-        
-        // Restore state
+    _restoreSnapshot(state) {
         this.layers = state.layers;
         this.activeIdx = state.activeIdx;
         // Undo only changes the image: the colour and tool you have picked stay
-        // as they are (restoring them left the colour box and toolbar showing
-        // something else than what was used).
+        // as they are.
         this.color = document.getElementById('colorPicker').value || this.color;
         this.zoomLevel = state.zoomLevel;
 
         // Rotation only stays live while the rotate tool is in use.
         if (this.tool !== 'rotate') this._flattenAllRotations();
-        
+
         this._refreshLayersPanel();
         this._render();
         this._updateStatus();
+        this._updateUndoButtons();
+        this._scheduleAutosave();
+    }
+
+    undo() {
+        // Ctrl+Z during a rotation cancels it.
+        if (this.xform) { this._cancelTransform(); return; }
+        if (this.isDrawing || this.undoStack.length === 0) return;
+        this.redoStack.push(this._snapshot());
+        this._restoreSnapshot(this.undoStack.pop());
+    }
+
+    redo() {
+        if (this.xform || this.isDrawing || this.redoStack.length === 0) return;
+        this.undoStack.push(this._snapshot());
+        this._restoreSnapshot(this.redoStack.pop());
+    }
+
+    _updateUndoButtons() {
+        const u = document.getElementById('btnUndo'), r = document.getElementById('btnRedo');
+        if (u) u.disabled = !this.undoStack || !this.undoStack.length;
+        if (r) r.disabled = !this.redoStack || !this.redoStack.length;
     }
 
     _mergeSelectedLayers() {
@@ -5316,18 +5657,8 @@
             const layer = this.layers[idx];
             if (!layer) return;
             
-            // Save merged layer context
-            mergedLayer.ctx.save();
-            
-            // Position, rotate, and apply opacity exactly as _render() does
-            mergedLayer.ctx.translate(layer.x, layer.y);
-            if (layer.rotation) {
-                mergedLayer.ctx.rotate(layer.rotation);
-            }
-            mergedLayer.ctx.globalAlpha = (layer.opacity ?? 1);
-            mergedLayer.ctx.drawImage(layer.canvas, 0, 0);
-            
-            mergedLayer.ctx.restore();
+            // Position, rotation, opacity and blend mode, exactly as on screen
+            this._drawLayer(mergedLayer.ctx, layer);
         });
         
         // Replace the selected layers with the merged layer

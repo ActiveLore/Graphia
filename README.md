@@ -61,6 +61,8 @@ A browser-based layered image editor built with plain HTML5 Canvas and JavaScrip
 - Abstract brushes: Old film, Film grain, Sand, Dust & specks, Scratches, Crosshatch, Halftone dots, Bubbles, Glitch, Confetti, Squiggles and Cells. Presets and abstract brushes are drawn at the size you paint with, so they stay sharp even at 2000px.
 - Custom brushes made from an image: Load brush turns an image file into a brush, and Brush from selection turns the selected part of the active layer into one. A PNG with transparency uses its transparency as the brush shape; a fully opaque image uses its darkness (black paints, white does not). The brush paints in the chosen colour, or tick Image colours to stamp the image with its own colours. Custom brushes are kept in the browser, so they are still there next time; Remove brush deletes one.
 - Adjustable brush size (1-2000px) and color for every brush type; [ and ] make the brush smaller or bigger.
+- Brush opacity (1-100%, or keys 1-9 and 0 for 10-90% and 100%). A stroke is painted as one piece, so where it crosses itself it does not get darker.
+- Eyedropper tool (I): click to pick a colour from the image. With the brush, fill, text or eraser, Alt+click picks a colour without switching tools.
 - Pressure sensitivity via the Pointer Events API - stroke width responds to pen pressure on graphics tablets (falls back to a fixed width for mouse input). Includes smoothing to avoid an oversized dot on first pen contact.
 - Straight-line mode: hold Shift at any point during a brush stroke to snap the current segment into a straight line from an anchor point to your cursor, live-previewed as you drag. Toggle Shift on/off mid-stroke to mix straight and freehand segments in a single stroke.
 
@@ -88,6 +90,7 @@ A built-in library of vector shape templates you can stamp onto a new layer, aut
 - Add, duplicate, delete, show/hide and reorder layers (drag a layer onto another to move it), each with a thumbnail and its own opacity.
 - Per-layer visibility toggle.
 - Per-layer opacity slider (0-100%).
+- Per-layer blend modes: Normal, Multiply, Screen, Overlay, Soft light, Hard light, Darken, Lighten, Colour dodge, Colour burn, Difference, Exclusion, Hue, Saturation, Colour and Luminosity. Tip: paint Old film or Film grain on its own layer and set it to Overlay or Soft light.
 - Merge selected layers (Ctrl+E).
 - Drag a layer around the canvas with the middle mouse button.
 - Photoshop-style rotation tool: lifts the selected pixels (any selection type) or, with nothing selected, the whole layer. Drag outside the box to rotate (Shift snaps to 15°), drag inside it to move the selected pixels. Enter or double-click applies and clears the selection; Esc or Ctrl+Z cancels.
@@ -95,7 +98,7 @@ A built-in library of vector shape templates you can stamp onto a new layer, aut
 
 ### Effects & filters
 Apply any of the following to the active layer:
-- Transform: flip horizontal, flip vertical, rotate 90° CW/CCW
+- Transform: flip horizontal, flip vertical, rotate 90° CW/CCW. The flipped copy of the selection (or of the whole layer) goes on a new layer above it, in the same place; the original is left as it is.
 - Color: brightness, contrast, saturation, hue shift, grayscale, sepia, invert, "neon" red/green/blue channel isolation
 - Adjustments: opacity, noise, blur, drop shadow
 - Fill/replace: fill layer with a color, interactive replace-color (with tolerance)
@@ -105,6 +108,7 @@ Apply any of the following to the active layer:
 ### Canvas & document management
 - Resizable canvas with a manual width/height input, percentage-based resize (10-200%), and a large library of size presets (common screen resolutions, social media formats, print sizes at 300dpi, and standard icon sizes).
 - Multiple documents at once via tabs, each with its own layer stack.
+- Autosave: the open documents (layers, opacity, blend modes) are kept in the browser a second after each change and come back when Graphia is opened again. Everything stays on your computer; the undo history is not kept.
 - Zoom in/out (+ / -) with a live zoom percentage readout.
 - Live cursor coordinate readout and canvas size in the status bar.
 - Preview of the whole image at the top of the layers panel (transparent areas show as a checkerboard).
@@ -118,7 +122,7 @@ Apply any of the following to the active layer:
 - Save the current selection as a separate image file.
 
 ### Undo/redo
-- Full undo history (Ctrl+Z) covering strokes, layer edits, effects, and canvas operations.
+- Undo (Ctrl+Z) and redo (Ctrl+Y or Ctrl+Shift+Z), also as buttons in the top bar, covering strokes, layer edits, blend modes, effects, and canvas operations.
 
 ### Input support
 - Mouse, touch, and pen/stylus input via the Pointer Events API.
@@ -138,6 +142,9 @@ Apply any of the following to the active layer:
 | `F` | Fill |
 | `T` | Text |
 | `R` | Rotate selection or layer |
+| `I` | Eyedropper |
+| `Alt`+click | Pick a colour (with the brush, fill, text or eraser) |
+| `1` ... `9`, `0` | Brush opacity 10% ... 90%, 100% |
 | `Shift` (while drawing) | Straight-line brush mode |
 | `Esc` | Clear current selection |
 | `Ctrl+O` | Open file |
@@ -145,6 +152,7 @@ Apply any of the following to the active layer:
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste selection |
 | `Ctrl+A` | Select all |
 | `Ctrl+Z` | Undo |
+| `Ctrl+Y` / `Ctrl+Shift+Z` | Redo |
 | `Ctrl+I` | Invert colors on active layer |
 | `Ctrl+E` | Merge selected layers |
 
