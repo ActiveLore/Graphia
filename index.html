@@ -470,7 +470,7 @@
             <label>Color: </label><br /><input type="color" id="dock-fill-picker" class="color-picker" value="#000000">
         </div>
         <div class="dock-item" data-tool="text" title="Text (T)">Text</div>
-        <div class="dock-item" data-tool="rotate" title="Rotate Layer (R)">Rotate</div>
+        <div class="dock-item" data-tool="rotate" title="Rotate (R)">Rotate</div>
     </div>
     
     <!-- TOOLBAR -->
@@ -523,7 +523,7 @@
     <div class="tool-btn" data-tool="eraser"       id="tb-eraser" title="Eraser (E)">⌫</div>
     <div class="tool-btn" data-tool="fill"         id="tb-fill" title="Fill (F)">▨</div>
     <div class="tool-btn" data-tool="text"         title="Text (T)">T</div>
-    <div class="tool-btn" data-tool="rotate"       title="Rotate Layer (R)">↻</div>
+    <div class="tool-btn" data-tool="rotate"       title="Rotate (R)">↻</div>
     <div class="toolbar-sep"></div>
     <div>LAYER:</div>
     <div class="toolbar-sep"></div>
@@ -964,10 +964,8 @@
             this.dragOffX  = 0;
             this.dragOffY  = 0;
             
-            // Rotate
-            this.rotateActive  = false;  // holding left button on rotate tool
-            this.rotateDragX   = 0;      // last X for drag-rotate
-            this.rotateInterval = null;
+            // Rotate tool: the floating, rotating piece (see _beginTransform)
+            this.xform = null;
             
             // Pencil
             this.isDrawing = false;
@@ -1154,6 +1152,7 @@
 
     // Create a brand-new blank document, add its tab, and switch to it
     _newDocument(name) {
+        this._commitTransform();
         this.docCount++;
         this._saveActiveDocState();
 
@@ -1196,6 +1195,7 @@
     _switchToDoc(idx) {
         if (idx === this.activeDocIdx) return;
         if (idx < 0 || idx >= this.documents.length) return;
+        this._commitTransform();
 
         this._saveActiveDocState();
 
@@ -1224,6 +1224,8 @@
     }
 
     _closeDocument(idx) {
+
+        this._commitTransform();
         if (this.documents.length <= 1) return; // always keep at least one document open
 
         const wasActive = idx === this.activeDocIdx;
@@ -1524,6 +1526,8 @@
     }
 
     _addLayer(name, insertAtTop = false) {
+
+        this._commitTransform();
         this.saveState();
         
         const w = this.mainCanvas.width;
@@ -1545,6 +1549,8 @@
     }
 
     _deleteLayer(idx) {
+
+        this._commitTransform();
         if (this.layers.length < 1) return;
         
         this.saveState();
@@ -1563,6 +1569,8 @@
         }
         
         _duplicateLayer(idx) {
+        
+            this._commitTransform();
             const original = this.layers[idx];
             this.saveState();
             
@@ -1585,6 +1593,7 @@
     // "Up" moves a layer toward the top of the stack (rendered last / on top),
     // which is the higher index in this.layers.
     _moveLayerUp(idx) {
+        this._commitTransform();
         if (idx < this.layers.length - 1) {
             this.saveState();
             const layer = this.layers[idx];
@@ -1599,6 +1608,7 @@
     // "Down" moves a layer toward the bottom of the stack (rendered first),
     // which is the lower index in this.layers.
     _moveLayerDown(idx) {
+        this._commitTransform();
         if (idx > 0) {
             this.saveState();
             const layer = this.layers[idx];
@@ -1637,6 +1647,7 @@
                 this.selectedLayers.splice(pos, 1);
             }
         } else {
+            if (idx !== this.activeIdx) this._commitTransform();
             this.activeIdx = idx;
             this.selectedLayers = [];
         }
@@ -1792,6 +1803,8 @@
     }
 
     _moveLayerTo(fromIdx, toIdx) {
+
+        this._commitTransform();
         this.saveState();
         const layer = this.layers[fromIdx];
         this.layers.splice(fromIdx, 1);
@@ -1829,6 +1842,14 @@
                 this.mainCtx.drawImage(layer.canvas, 0, 0);
                 
                 this.mainCtx.restore();
+
+                // A piece being rotated is drawn with its own layer
+                if (this.xform && this.xform.layer === layer) {
+                    this.mainCtx.save();
+                    this.mainCtx.globalAlpha = (layer.opacity ?? 1);
+                    this._drawTransformPiece(this.mainCtx);
+                    this.mainCtx.restore();
+                }
             }
 
             this.thumbCtx.clearRect(0, 0, this.thumbCanvas.width, this.thumbCanvas.height);
@@ -1851,8 +1872,12 @@
         document.getElementById('thumbnail-canvas').style.height = ((this.mainCanvas.height / 5) - 5);
         }
         
+        // While rotating, show the rotation box instead of the selection
+        const showSel = !this.xform;
+        if (this.xform) this._drawTransformBox(this.mainCtx);
+
         // Draw selection rectangle
-        if (this.sel && this.sel.w > 0 && this.sel.h > 0) {
+        if (showSel && this.sel && this.sel.w > 0 && this.sel.h > 0) {
             this.mainCtx.strokeStyle = '#0095FF';
             this.mainCtx.lineWidth = 2 / this.zoomLevel;
             this.mainCtx.setLineDash([5, 5]);
@@ -1864,7 +1889,7 @@
         }
         
         // Draw circle selection
-        if (this.selCircle && (this.selCircle.rx > 0 || this.selCircle.ry > 0)) {
+        if (showSel && this.selCircle && (this.selCircle.rx > 0 || this.selCircle.ry > 0)) {
             this.mainCtx.strokeStyle = '#0095FF';
             this.mainCtx.lineWidth = 2 / this.zoomLevel;
             this.mainCtx.beginPath();
@@ -1879,7 +1904,7 @@
         }
         
         // Draw polygon selection (closed, or in progress with a rubber-band line to the cursor)
-        if (this.selPoly && this.selPoly.points.length) {
+        if (showSel && this.selPoly && this.selPoly.points.length) {
             const pts = this.selPoly.points;
             const ctx = this.mainCtx;
             ctx.save();
@@ -1907,13 +1932,13 @@
         }
 
         // Draw selection outline if active
-        if (this.currentSelection) {
+        if (showSel && this.currentSelection) {
             this._drawSelectionOutline(this.currentSelection, this.activeLayer);
         }
 
         // Inverted selection: also outline the canvas border, since everything
         // outside the shape (up to the canvas edge) is now selected.
-        if (this.selInverted && this._hasSelection()) {
+        if (showSel && this.selInverted && this._hasSelection()) {
             const ctx = this.mainCtx;
             ctx.save();
             ctx.strokeStyle = '#0095FF';
@@ -1975,6 +2000,7 @@
         ctx.stroke();
     }
     _resizeCanvas(w, h, percent = null) {
+        this._commitTransform();
 
         this.saveState();
     
@@ -2336,6 +2362,7 @@
         // The active layer's pixels inside the selection, cropped to its bounds.
         // Returns { canvas, bounds } or null.
         _selectionImage() {
+            this._commitTransform();
             const l = this.activeLayer;
             if (!l || !this._hasSelection()) return null;
 
@@ -2479,6 +2506,8 @@
     }
 
         _mergeLayers() {
+
+            this._commitTransform();
             this.saveState();
             this._render();
             const w = this.mainCanvas.width;
@@ -2501,72 +2530,291 @@
             
         }
        
-        _startContinuousRotate(direction='left', delta=0.1) {
-            this.saveState();
+    // ---- Rotate tool (Photoshop-style) ---------------------------------
+    // Pressing on the canvas with the rotate tool lifts the selected pixels
+    // (or the whole active layer when nothing is selected) into a floating
+    // piece. Dragging outside its box rotates it around its centre (Shift snaps
+    // to 15°); dragging inside the box moves it. A whole layer only rotates
+    // (it usually fills the canvas; middle-drag moves layers). Enter or
+    // double-click applies it and clears the selection, Esc cancels.
+    // Switching tools, layers or documents, saving, or any other edit also
+    // applies it.
 
-            let lastX = null;
-            let lastY = null;
-            
-            // store reference so you can remove it
-            this._mouseMoveHandler = (e) => {
-                if (lastX !== null) {
-                    const dx = e.clientX - lastX;
-                    const dy = e.clientY - lastY;
-                    this.speed = parseFloat((Math.sqrt(dx * dx + dy * dy) / 1000).toFixed(4));
-                }
-                lastX = e.clientX;
-                lastY = e.clientY;
-            };
-            
-            this.mainCanvas.addEventListener('mousemove', this._mouseMoveHandler);
-  
-            this._stopContinuousRotate();
-            this.rotateInterval = setInterval(() => {
-                const l = this.activeLayer; if (!l) return;
-                this.speed = Math.max(this.speed * 0.99, 0.0122);
+    _beginTransform() {
+        const l = this.activeLayer;
+        if (!l || !l.visible) return false;
+        this._ensureLayerFlattened(l);
 
-                if(direction == 'right') {
-                l.rotation -= 0.0022 + this.speed;
-                } else {
-                l.rotation += 0.0022 + this.speed;
-                }
-                
-                document.getElementById('statusRotate').textContent = `Rotation: ${Math.round(l.rotation * 180 / Math.PI)}°`;
-            this._render();
-        }, 16);
-    }
-    
-    _stopContinuousRotate() {
+        const hasSel = this._hasSelection();
+        let piece, ox, oy;
 
-        if (this._mouseMoveHandler) {
-            this.mainCanvas.removeEventListener('mousemove', this._mouseMoveHandler);
-            this._mouseMoveHandler = null;
-        }
-
-        if (this.rotateInterval) { 
-            clearInterval(this.rotateInterval); 
-            this.rotateInterval = null;
-        }
-        this.rotateActive = false;
-
-        const l = this.activeLayer; if (!l) return;
-
-        // normalize to 0 - 2PI
-        let norm = l.rotation % (Math.PI * 2);
-        if (norm < 0) norm += Math.PI * 2;
-
-        // snap angles into place.
-        const snapThreshold = 0.045;
-        const snapAngles = [0, Math.PI/2, Math.PI, Math.PI*1.5, Math.PI*2];
-
-        for (const angle of snapAngles) {
-            if (Math.abs(norm - angle) < snapThreshold) {
-                l.rotation = angle;
-                break;
-            }
+        if (hasSel) {
+            const img = this._selectionImage();
+            if (!img) return false;
+            piece = img.canvas;
+            ox = img.bounds.x;
+            oy = img.bounds.y;
+        } else {
+            piece = document.createElement('canvas');
+            piece.width = l.canvas.width;
+            piece.height = l.canvas.height;
+            piece.getContext('2d').drawImage(l.canvas, 0, 0);
+            ox = l.x;
+            oy = l.y;
         }
 
         this.saveState();
+
+        // Copy of the layer for Esc, then cut the piece out of the layer.
+        const before = document.createElement('canvas');
+        before.width = l.canvas.width;
+        before.height = l.canvas.height;
+        before.getContext('2d').drawImage(l.canvas, 0, 0);
+
+        if (hasSel) {
+            const mask = this._selectionMask();
+            l.ctx.save();
+            l.ctx.setTransform(1, 0, 0, 1, 0, 0);
+            l.ctx.globalCompositeOperation = 'destination-out';
+            l.ctx.drawImage(mask, -l.x, -l.y);
+            l.ctx.restore();
+        } else {
+            l.ctx.save();
+            l.ctx.setTransform(1, 0, 0, 1, 0, 0);
+            l.ctx.clearRect(0, 0, l.canvas.width, l.canvas.height);
+            l.ctx.restore();
+        }
+
+        this.xform = {
+            layer: l, piece, ox, oy, before,
+            whole: !hasSel,
+            // An inverted selection covers (almost) the whole canvas, like a whole layer.
+            canMove: hasSel && !this.selInverted,
+            mode: null,
+            layerX: l.x, layerY: l.y,
+            cx: ox + piece.width / 2,
+            cy: oy + piece.height / 2,
+            angle: 0,
+            dragging: false, grabAngle: 0, angleAtGrab: 0
+        };
+        return true;
+    }
+
+    _transformPointerDown(e, x, y) {
+        if (!this.xform && !this._beginTransform()) return;
+        const t = this.xform;
+        t.dragging = true;
+        if (t.canMove && this._insideTransformBox(x, y)) {
+            t.mode = 'move';
+            t.grabX = x; t.grabY = y;
+            t.oxAtGrab = t.ox; t.oyAtGrab = t.oy;
+            t.cxAtGrab = t.cx; t.cyAtGrab = t.cy;
+            this.mainCanvas.style.cursor = 'move';
+        } else {
+            t.mode = 'rotate';
+            t.grabAngle = Math.atan2(y - t.cy, x - t.cx);
+            t.angleAtGrab = t.angle;
+            this.mainCanvas.style.cursor = 'grabbing';
+        }
+        this.mainCanvas.setPointerCapture(e.pointerId);
+        this._render();
+    }
+
+    // Is a canvas point inside the (rotated) box of the floating piece?
+    _insideTransformBox(x, y) {
+        const t = this.xform;
+        if (!t) return false;
+        const cos = Math.cos(-t.angle), sin = Math.sin(-t.angle);
+        const dx = x - t.cx, dy = y - t.cy;
+        const ux = t.cx + dx * cos - dy * sin;
+        const uy = t.cy + dx * sin + dy * cos;
+        return ux >= t.ox && ux <= t.ox + t.piece.width && uy >= t.oy && uy <= t.oy + t.piece.height;
+    }
+
+    // Cursor for the rotate tool when hovering: move inside the box, rotate outside.
+    _transformHoverCursor(x, y) {
+        let inside;
+        if (this.xform) {
+            inside = this.xform.canMove && this._insideTransformBox(x, y);
+        } else {
+            const b = this._hasSelection() && !this.selInverted ? this._selectionBounds() : null;
+            inside = !!b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+        }
+        this.mainCanvas.style.cursor = inside ? 'move' : 'grab';
+    }
+
+    _transformPointerMove(x, y) {
+        const t = this.xform;
+        if (!t || !t.dragging) return;
+        if (t.mode === 'move') {
+            const dx = x - t.grabX, dy = y - t.grabY;
+            t.ox = t.oxAtGrab + dx; t.oy = t.oyAtGrab + dy;
+            t.cx = t.cxAtGrab + dx; t.cy = t.cyAtGrab + dy;
+            this._render();
+            return;
+        }
+        let a = t.angleAtGrab + Math.atan2(y - t.cy, x - t.cx) - t.grabAngle;
+        if (this.shiftKey) {
+            const step = Math.PI / 12; // 15°
+            a = Math.round(a / step) * step;
+        }
+        t.angle = a;
+        this._render();
+    }
+
+    _transformPointerUp() {
+        if (!this.xform) return;
+        this.xform.dragging = false;
+        this.xform.mode = null;
+        this.mainCanvas.style.cursor = 'grab';
+    }
+
+    // Angle in whole degrees, -180..180.
+    _transformDegrees() {
+        if (!this.xform) return 0;
+        let d = Math.round(this.xform.angle * 180 / Math.PI) % 360;
+        if (d > 180) d -= 360;
+        if (d <= -180) d += 360;
+        return d;
+    }
+
+    // Rotated corners of the floating piece, in canvas coordinates.
+    _transformCorners() {
+        const t = this.xform;
+        const cos = Math.cos(t.angle), sin = Math.sin(t.angle);
+        const w = t.piece.width, h = t.piece.height;
+        return [[t.ox, t.oy], [t.ox + w, t.oy], [t.ox + w, t.oy + h], [t.ox, t.oy + h]].map(([px, py]) => ({
+            x: t.cx + (px - t.cx) * cos - (py - t.cy) * sin,
+            y: t.cy + (px - t.cx) * sin + (py - t.cy) * cos
+        }));
+    }
+
+    // Draw the floating piece (called while rendering its layer).
+    _drawTransformPiece(ctx) {
+        const t = this.xform;
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.translate(t.cx, t.cy);
+        ctx.rotate(t.angle);
+        ctx.drawImage(t.piece, t.ox - t.cx, t.oy - t.cy);
+        ctx.restore();
+    }
+
+    // Box around the floating piece and a mark at its centre.
+    _drawTransformBox(ctx) {
+        const t = this.xform;
+        const z = this.zoomLevel;
+        const c = this._transformCorners();
+        ctx.save();
+        ctx.lineWidth = 1.5 / z;
+        ctx.strokeStyle = '#0095FF';
+        ctx.setLineDash([5 / z, 4 / z]);
+        ctx.beginPath();
+        ctx.moveTo(c[0].x, c[0].y);
+        for (let i = 1; i < 4; i++) ctx.lineTo(c[i].x, c[i].y);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const r = 6 / z;
+        ctx.beginPath();
+        ctx.arc(t.cx, t.cy, r, 0, Math.PI * 2);
+        ctx.moveTo(t.cx - r * 1.8, t.cy); ctx.lineTo(t.cx + r * 1.8, t.cy);
+        ctx.moveTo(t.cx, t.cy - r * 1.8); ctx.lineTo(t.cx, t.cy + r * 1.8);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // Put the rotated piece into the layer.
+    _commitTransform() {
+        const t = this.xform;
+        if (!t) return;
+        this.xform = null;
+        const l = t.layer;
+
+        const TWO_PI = Math.PI * 2;
+        let norm = t.angle % TWO_PI;
+        if (norm < 0) norm += TWO_PI;
+        const quarter = Math.round(norm / (Math.PI / 2));
+        const isCardinal = Math.abs(norm - quarter * Math.PI / 2) < 1e-6;
+
+        let cos = Math.cos(t.angle), sin = Math.sin(t.angle);
+        if (isCardinal) { cos = Math.round(cos); sin = Math.round(sin); }
+
+        const c = this._transformCornersFor(t, cos, sin);
+        let minX = Math.min(...c.map(p => p.x)), minY = Math.min(...c.map(p => p.y));
+        const maxX = Math.max(...c.map(p => p.x)), maxY = Math.max(...c.map(p => p.y));
+        // 90° turns: land exactly on whole pixels so nothing gets blurred.
+        let shiftX = 0, shiftY = 0;
+        if (isCardinal) {
+            shiftX = Math.round(minX) - minX;
+            shiftY = Math.round(minY) - minY;
+            minX += shiftX;
+            minY += shiftY;
+        }
+
+        // Grow the layer if the rotated piece reaches outside it.
+        let nx, ny, nw, nh;
+        if (t.whole) {
+            nx = Math.floor(minX); ny = Math.floor(minY);
+            nw = Math.ceil(maxX + shiftX) - nx; nh = Math.ceil(maxY + shiftY) - ny;
+        } else {
+            nx = Math.min(l.x, Math.floor(minX));
+            ny = Math.min(l.y, Math.floor(minY));
+            nw = Math.max(l.x + l.canvas.width, Math.ceil(maxX + shiftX)) - nx;
+            nh = Math.max(l.y + l.canvas.height, Math.ceil(maxY + shiftY)) - ny;
+        }
+        if (t.whole || nx !== l.x || ny !== l.y || nw !== l.canvas.width || nh !== l.canvas.height) {
+            const grown = document.createElement('canvas');
+            grown.width = Math.max(1, nw);
+            grown.height = Math.max(1, nh);
+            const gctx = grown.getContext('2d');
+            if (!t.whole) gctx.drawImage(l.canvas, l.x - nx, l.y - ny);
+            l.canvas = grown;
+            l.ctx = gctx;
+            l.x = nx;
+            l.y = ny;
+        }
+
+        const ctx = l.ctx;
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.imageSmoothingEnabled = !isCardinal;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.translate(t.cx - l.x + shiftX, t.cy - l.y + shiftY);
+        ctx.transform(cos, sin, -sin, cos, 0, 0);
+        ctx.drawImage(t.piece, t.ox - t.cx, t.oy - t.cy);
+        ctx.restore();
+
+        // The pixels have moved, so the old selection no longer matches them.
+        if (!t.whole) this._clearSelection();
+
+        this._refreshLayersPanel();
+        this._render();
+    }
+
+    _transformCornersFor(t, cos, sin) {
+        const w = t.piece.width, h = t.piece.height;
+        return [[t.ox, t.oy], [t.ox + w, t.oy], [t.ox + w, t.oy + h], [t.ox, t.oy + h]].map(([px, py]) => ({
+            x: t.cx + (px - t.cx) * cos - (py - t.cy) * sin,
+            y: t.cy + (px - t.cx) * sin + (py - t.cy) * cos
+        }));
+    }
+
+    // Esc: put everything back as it was.
+    _cancelTransform() {
+        const t = this.xform;
+        if (!t) return;
+        this.xform = null;
+        const l = t.layer;
+        l.canvas.width = t.before.width;
+        l.canvas.height = t.before.height;
+        l.ctx = l.canvas.getContext('2d');
+        l.ctx.drawImage(t.before, 0, 0);
+        l.x = t.layerX;
+        l.y = t.layerY;
+        this.undoStack.pop(); // the state saved when the piece was lifted
+        this.mainCanvas.style.cursor = this.tool === 'rotate' ? 'grab' : this.mainCanvas.style.cursor;
         this._render();
     }
 
@@ -2589,6 +2837,7 @@
 
     // Called whenever the active tool changes.
     _onToolChanged() {
+        this._commitTransform();
         this._endSelectionClip();
         // Bake any layer rotation into its pixels once the rotate tool is put down,
         // so every other tool (effects, selections, text, wand...) works on the
@@ -2699,12 +2948,12 @@
 
         const cv = this.mainCanvas;
         // Right-click on a selection shows the selection context menu.
-        // (The rotate tool uses the right button itself, so no menu there.)
+        // (Not while a rotation is in progress.)
         const selMenu = document.getElementById('selContextMenu');
         const hideSelMenu = () => { selMenu.style.display = 'none'; };
         cv.addEventListener('contextmenu', e => {
             e.preventDefault();
-            if (this.tool === 'rotate' || !this._hasSelection()) { hideSelMenu(); return; }
+            if (this.xform || !this._hasSelection()) { hideSelMenu(); return; }
             selMenu.style.display = 'block';
             // Keep the menu inside the viewport
             const mw = selMenu.offsetWidth, mh = selMenu.offsetHeight;
@@ -2868,6 +3117,7 @@
         /* Middle mouse = drag active layer */
         if (e.button === 1) {
             e.preventDefault();
+            this._commitTransform();
             const l = this.activeLayer; if (!l) return;
             this.dragLayer = l;
             this.dragOffX  = x - l.x;
@@ -2952,12 +3202,9 @@
         this._openTextModal();
         break;
 
-        case 'rotate': {
-        this.rotateActive = true;
-        this.rotateDragX  = x;
-        this._startContinuousRotate();
+        case 'rotate':
+        this._transformPointerDown(e, x, y);
         break;
-    }
     this._render();
     }
     });
@@ -2966,6 +3213,14 @@
     const { x, y } = this._canvasXY(e);
     document.getElementById('statusCoords').textContent =
     `X: ${Math.round(x)}  Y: ${Math.round(y)}`;
+
+    if (this.tool === 'rotate') {
+        if (this.xform && this.xform.dragging) {
+            this._transformPointerMove(x, y);
+            return;
+        }
+        this._transformHoverCursor(x, y);
+    }
 
     if (this.dragLayer) {
         this.dragLayer.x = x - this.dragOffX;
@@ -3030,7 +3285,7 @@
         }
 
         if (this.tool === 'rotate') {
-            this._stopContinuousRotate();
+            this._transformPointerUp();
         }
         
         if (cv.hasPointerCapture && cv.hasPointerCapture(e.pointerId)) {
@@ -3038,12 +3293,8 @@
         }
     });
 
-    cv.addEventListener('pointerdown', e => {
-        if(e.button === 2) {
-            if (this.tool === 'rotate') {
-                this._startContinuousRotate('right');
-            } 
-        }
+    cv.addEventListener('dblclick', () => {
+        if (this.xform) this._commitTransform();
     });
     
     cv.addEventListener('pointerleave', e => {
@@ -3059,9 +3310,6 @@
             }
             if (this.tool === 'eraser') {
                 this.eraserDrawing = false;
-            }
-            if (this.tool === 'rotate') {
-             this._stopContinuousRotate();
             }
         });
     }
@@ -4190,6 +4438,7 @@
 
     _saveFile() {
 
+        this._commitTransform();
         this._render();
 
         let quality = parseFloat(document.getElementById('qualitySlider').value) / 100;
@@ -4216,8 +4465,6 @@
                 document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
                 this.tool = btn.dataset.tool;
-                this._stopContinuousRotate();
-                this.rotateActive = false;
                 const cursors = {
                     pointer: 'default', wand: 'crosshair', brush: 'default', select: 'crosshair', selectcircle: 'crosshair', selectpoly: 'crosshair',
                     eraser: 'cell', fill: 'crosshair', text: 'text', rotate: 'grab'
@@ -4234,8 +4481,6 @@
                 document.querySelectorAll('.dock-item').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
                 this.tool = btn.dataset.tool;
-                this._stopContinuousRotate();
-                this.rotateActive = false;
                 const cursors = {
                     pointer: 'default', wand: 'crosshair', brush: 'default', select: 'crosshair', selectcircle: 'crosshair', selectpoly: 'crosshair',
                     eraser: 'cell', fill: 'crosshair', text: 'text', rotate: 'grab'
@@ -4373,6 +4618,7 @@
             case 'r': document.querySelector('[data-tool="rotate"]').click();       break;
             case 'p': document.querySelector('[data-tool="selectpoly"]').click();   break;
             case 'enter':
+            if (this.xform) { e.preventDefault(); this._commitTransform(); break; }
             if (this.tool === 'selectpoly') this._closePolygonSelection();
             break;
             case 'backspace':
@@ -4386,6 +4632,7 @@
             }
             break;
             case 'escape':
+            if (this.xform) { this._cancelTransform(); break; }
             this._clearSelection();
             this._render();
             break;
@@ -4464,8 +4711,8 @@
     _updateStatus() {
         const l = this.activeLayer;
     document.getElementById('statusLayer').textContent = l ? `Layer: ${l.name}` : 'Layer: -';
-    document.getElementById('statusRotate').textContent = this.rotateInterval
-    ? `Rotation: ${Math.round((this.activeLayer?.rotation || 0) * 180 / Math.PI)}°`
+    document.getElementById('statusRotate').textContent = this.xform
+    ? `Rotation: ${this._transformDegrees()}°  (${this.xform.canMove ? 'drag inside to move, outside to rotate · ' : ''}Enter = apply, Esc = cancel)`
     : '';
 
     // Add zoom level to status
@@ -4509,6 +4756,8 @@
     }
 
     saveState() {
+        // Any other edit first applies a rotation in progress.
+        this._commitTransform();
     
         const state = {
             layers: this.layers.map(layer => {
@@ -4536,6 +4785,8 @@
     }
 
     undo() {
+        // Ctrl+Z during a rotation cancels it.
+        if (this.xform) { this._cancelTransform(); return; }
         if (this.undoStack.length === 0) return;
         
         const state = this.undoStack.pop();
@@ -4556,6 +4807,8 @@
     }
 
     _mergeSelectedLayers() {
+
+        this._commitTransform();
 
         if (this.layers.length <= 1) return;
         

@@ -25,7 +25,7 @@ Menu:
 - Zoom +/-
 - Text & System Fonts
 - Eraser
-- Rotate layers (left/right mouse button to rotate direction, snaps into place at certain angles)
+- Rotate and move a selection, or rotate a whole layer: drag outside the box to rotate (Shift snaps to 15°), inside to move; Enter applies, Esc cancels
 - Canvas resizer
 - Various standard effects/filters: blur, saturate, neon, hue, contrast, noise, etc.
 - Custom Fabrik filters (folded paper, fine grain, rice paper, confetti, etc.) 
@@ -87,7 +87,7 @@ A built-in library of vector shape templates you can stamp onto a new layer, aut
 - Per-layer **opacity slider** (0–100%).
 - **Merge selected layers** (<kbd>Ctrl+E</kbd>).
 - Drag a layer around the canvas with the middle mouse button.
-- Continuous layer **rotation** tool (left/right click-and-hold to rotate, with acceleration).
+- Photoshop-style **rotation** tool: lifts the selected pixels (any selection type) or, with nothing selected, the whole layer. Drag outside the box to rotate (Shift snaps to 15°), drag inside it to move the selected pixels. Enter or double-click applies and clears the selection; Esc or Ctrl+Z cancels.
 - Resize an individual layer independently of the canvas.
 
 ### Effects & filters
@@ -130,7 +130,7 @@ Apply any of the following to the active layer:
 | `E` | Eraser |
 | `F` | Fill |
 | `T` | Text |
-| `R` | Rotate layer |
+| `R` | Rotate selection or layer |
 | `Shift` (while drawing) | Straight-line brush mode |
 | `Esc` | Clear current selection |
 | `Ctrl+O` | Open file |
