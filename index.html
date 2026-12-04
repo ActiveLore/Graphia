@@ -3602,9 +3602,9 @@
                     }
                     } else if(method == 'thinlines') {
                         for (let y = 0; y < canvas.height; y++) {
-                            for (let x = 0; x < canvas.width; x++) {
+                            for (let x = 0; x < canvas.height; x++) {
                         const srcX = x;
-                        if (srcX >= 0 && srcX < canvas.width) {
+                        if (srcX >= 0 && srcX < canvas.height) {
                             l.ctx.drawImage(
                             tempCanvas,
                             srcX, Math.random() + y, 1, 1,
