@@ -356,6 +356,7 @@
                     <option value="4">Rand</option>
                 </optgroup>
                 <optgroup label="Presets" id="presetBrushGroup"></optgroup>
+                <optgroup label="Abstract" id="abstractBrushGroup"></optgroup>
                 <optgroup label="Custom" id="customBrushGroup" hidden></optgroup>
             </select>
             <select name="brushsize" title="Brush size" id="brushsize">
@@ -1473,13 +1474,29 @@
             ['leaves',   'Leaves',     { spacing: 0.9,  rotate: 'random', scatter: 0.7, sizeJitter: 0.5 }],
             ['stars',    'Stars',      { spacing: 1.1,  rotate: 'random', scatter: 0.8, sizeJitter: 0.6 }],
             ['grass',    'Grass',      { spacing: 0.35, scatter: 0.3, sizeJitter: 0.4 }],
+            // abstract textures
+            ['film',      'Old film',       { group: 'abstract', spacing: 0.6,  scatter: 0.3, sizeJitter: 0.2, opacity: 0.85 }],
+            ['grain',     'Film grain',     { group: 'abstract', spacing: 0.3,  rotate: 'random', opacity: 0.7 }],
+            ['sand',      'Sand',           { group: 'abstract', spacing: 0.35, rotate: 'random', scatter: 0.3, sizeJitter: 0.3 }],
+            ['dust',      'Dust & specks',  { group: 'abstract', spacing: 0.9,  rotate: 'random', scatter: 0.9, sizeJitter: 0.5 }],
+            ['scratches', 'Scratches',      { group: 'abstract', spacing: 0.6,  rotate: 'random', scatter: 0.4, sizeJitter: 0.3, opacity: 0.8 }],
+            ['hatch',     'Crosshatch',     { group: 'abstract', spacing: 0.5,  opacity: 0.8 }],
+            ['halftone',  'Halftone dots',  { group: 'abstract', spacing: 0.55 }],
+            ['bubbles',   'Bubbles',        { group: 'abstract', spacing: 0.8,  rotate: 'random', scatter: 0.8, sizeJitter: 0.6 }],
+            ['glitch',    'Glitch',         { group: 'abstract', spacing: 0.45, scatter: 0.3, sizeJitter: 0.3 }],
+            ['confetti',  'Confetti',       { group: 'abstract', spacing: 0.9,  rotate: 'random', scatter: 1,   sizeJitter: 0.4 }],
+            ['squiggle',  'Squiggles',      { group: 'abstract', spacing: 0.7,  rotate: 'random', scatter: 0.5, sizeJitter: 0.4 }],
+            ['cells',     'Cells',          { group: 'abstract', spacing: 0.7,  rotate: 'random', scatter: 0.4, sizeJitter: 0.3 }],
         ];
-        const group = document.getElementById('presetBrushGroup');
+        const groups = {
+            preset:   document.getElementById('presetBrushGroup'),
+            abstract: document.getElementById('abstractBrushGroup'),
+        };
         for (const [id, name, opts] of presets) {
             // presets are drawn at the resolution they are used at (see _tipMask)
             const tip = { id: 'tip:' + id, name, preset: id, masks: new Map(), spacing: 0.25, ...opts };
             this.brushTips.set(tip.id, tip);
-            group.appendChild(new Option(name, tip.id));
+            groups[opts.group || 'preset'].appendChild(new Option(name, tip.id));
         }
 
         this._loadCustomBrushes();
@@ -1579,6 +1596,30 @@
             }
             g.putImageData(d, 0, 0);
         };
+        const pixels = (alphaAt) => {
+            // per-pixel texture: alphaAt(x, y) gives 0..255, in 128 x 128 coordinates
+            const d = g.createImageData(S, S);
+            for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+                const a = alphaAt(x / k, y / k);
+                if (a <= 0) continue;
+                const i = (y * S + x) * 4;
+                d.data[i] = d.data[i + 1] = d.data[i + 2] = 255;
+                d.data[i + 3] = Math.min(255, a);
+            }
+            g.putImageData(d, 0, 0);
+        };
+        // a soft edge: 1 in the middle, fading to 0 at radius 64
+        const falloff = (x, y) => Math.max(0, 1 - Math.hypot(x - 64, y - 64) / 64);
+        // a random point, bunched towards the middle
+        const gauss = (spread) => 64 + (rnd() + rnd() + rnd() - 1.5) * spread;
+        const line = (x1, y1, x2, y2, w, a) => {
+            g.globalAlpha = a; g.lineWidth = w;
+            g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+        };
+        const dot = (x, y, r, a = 1) => {
+            g.globalAlpha = a;
+            g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+        };
         g.scale(k, k);   // vector shapes below use 128 x 128 coordinates
         switch (id) {
             case 'soft':     radial([[0, 1], [0.5, 0.6], [1, 0]]); break;
@@ -1635,6 +1676,146 @@
                     g.stroke();
                 }
                 break;
+
+            case 'film': {
+                // a frame of old film: faint grain, vertical scratches, dust and a hair
+                pixels((x, y) => rnd() < 0.18 ? 30 + rnd() * 70 : 0);
+                g.lineCap = 'round';
+                for (let i = 0; i < 6; i++) {
+                    const x = 8 + rnd() * 112, y1 = rnd() * 40, y2 = 88 + rnd() * 40;
+                    line(x, y1, x + (rnd() - 0.5) * 6, y2, 0.4 + rnd() * 1.2, 0.35 + rnd() * 0.6);
+                }
+                for (let i = 0; i < 14; i++) dot(rnd() * 128, rnd() * 128, 0.5 + rnd() * 2.5, 0.5 + rnd() * 0.5);
+                g.globalAlpha = 0.8; g.lineWidth = 0.8;
+                g.beginPath();
+                let hx = 20 + rnd() * 88, hy = 20 + rnd() * 88;
+                g.moveTo(hx, hy);
+                for (let i = 0; i < 4; i++) {
+                    g.quadraticCurveTo(hx + (rnd() - 0.5) * 50, hy + (rnd() - 0.5) * 50, hx += (rnd() - 0.5) * 40, hy += (rnd() - 0.5) * 40);
+                }
+                g.stroke();
+                break;
+            }
+            case 'grain':
+                pixels((x, y) => { const f = falloff(x, y); return rnd() < f * 0.6 ? (60 + rnd() * 195) * f : 0; });
+                break;
+            case 'sand':
+                for (let i = 0; i < 420; i++) {
+                    const x = gauss(70), y = gauss(70);
+                    if (Math.hypot(x - 64, y - 64) > 62) continue;
+                    dot(x, y, 0.3 + rnd() ** 3 * 2.2, 0.35 + rnd() * 0.65);
+                }
+                break;
+            case 'dust':
+                for (let i = 0; i < 60; i++) dot(gauss(70), gauss(70), 0.3 + rnd() ** 4 * 3.5, 0.4 + rnd() * 0.6);
+                g.lineCap = 'round';
+                for (let i = 0; i < 3; i++) {
+                    const x = 20 + rnd() * 88, y = 20 + rnd() * 88, a = rnd() * Math.PI, l = 6 + rnd() * 16;
+                    line(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, 0.6, 0.7);
+                }
+                break;
+            case 'scratches':
+                g.lineCap = 'round';
+                for (let i = 0; i < 14; i++) {
+                    const a = (rnd() - 0.5) * 0.5, l = 30 + rnd() * 90, x = gauss(60), y = gauss(80);
+                    line(x - Math.cos(a) * l / 2, y - Math.sin(a) * l / 2, x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2,
+                         0.3 + rnd() * 1.3, 0.3 + rnd() * 0.7);
+                }
+                break;
+            case 'hatch':
+                g.save();
+                g.beginPath(); g.arc(64, 64, 62, 0, Math.PI * 2); g.clip();
+                g.lineCap = 'round';
+                for (let i = -128; i < 256; i += 9) {
+                    line(i, 0, i + 128, 128, 1.4, 0.6 + rnd() * 0.4);
+                    line(i + 128, 0, i, 128, 1.4, 0.6 + rnd() * 0.4);
+                }
+                g.restore();
+                break;
+            case 'halftone':
+                for (let y = 6; y < 128; y += 12) for (let x = 6; x < 128; x += 12) {
+                    const f = falloff(x, y);
+                    if (f > 0) dot(x, y, 5.5 * Math.sqrt(f));
+                }
+                break;
+            case 'bubbles':
+                for (let i = 0; i < 9; i++) {
+                    const r = 4 + rnd() * 20, x = 64 + (rnd() - 0.5) * (120 - 2 * r), y = 64 + (rnd() - 0.5) * (120 - 2 * r);
+                    g.globalAlpha = 0.5 + rnd() * 0.5;
+                    g.lineWidth = 1 + rnd() * 2;
+                    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+                    dot(x - r * 0.4, y - r * 0.4, Math.max(0.6, r * 0.15), 0.8);   // shine
+                }
+                break;
+            case 'glitch':
+                for (let i = 0; i < 16; i++) {
+                    const y = rnd() * 124, h = 1 + rnd() ** 2 * 10, w = 20 + rnd() * 100, x = (128 - w) * rnd();
+                    g.globalAlpha = 0.3 + rnd() * 0.7;
+                    g.fillRect(x, y, w, h);
+                }
+                break;
+            case 'confetti':
+                for (let i = 0; i < 18; i++) {
+                    const x = gauss(70), y = gauss(70), sz = 3 + rnd() * 7;
+                    g.save();
+                    g.translate(x, y); g.rotate(rnd() * Math.PI);
+                    g.globalAlpha = 0.6 + rnd() * 0.4;
+                    const kind = Math.floor(rnd() * 3);
+                    if (kind === 0) g.fillRect(-sz / 2, -sz / 4, sz, sz / 2);
+                    else if (kind === 1) { g.beginPath(); g.moveTo(0, -sz / 2); g.lineTo(sz / 2, sz / 2); g.lineTo(-sz / 2, sz / 2); g.fill(); }
+                    else { g.beginPath(); g.arc(0, 0, sz / 3, 0, Math.PI * 2); g.fill(); }
+                    g.restore();
+                }
+                break;
+            case 'squiggle':
+                g.lineCap = 'round'; g.lineJoin = 'round';
+                for (let i = 0; i < 4; i++) {
+                    g.globalAlpha = 0.5 + rnd() * 0.5;
+                    g.lineWidth = 1.5 + rnd() * 3;
+                    let x = 10 + rnd() * 30, y = 20 + rnd() * 88;
+                    g.beginPath(); g.moveTo(x, y);
+                    while (x < 110) {
+                        const nx = x + 8 + rnd() * 12;
+                        g.quadraticCurveTo((x + nx) / 2, y + (rnd() - 0.5) * 40, nx, y += (rnd() - 0.5) * 10);
+                        x = nx;
+                    }
+                    g.stroke();
+                }
+                break;
+            case 'cells': {
+                // cell walls: pixels close to the line halfway between their two nearest
+                // seed points. Worked out at up to 512 px and scaled (it is slow per pixel).
+                const seeds = Array.from({ length: 14 }, () => [8 + rnd() * 112, 8 + rnd() * 112]);
+                const R = Math.min(S, 512), q = R / 128, wall = 0.9;
+                const tmp = document.createElement('canvas');
+                tmp.width = tmp.height = R;
+                const tc = tmp.getContext('2d');
+                const d = tc.createImageData(R, R);
+                for (let py = 0; py < R; py++) for (let px = 0; px < R; px++) {
+                    const x = px / q, y = py / q;
+                    let a = -1, b = -1, d1 = 1e9, d2 = 1e9;
+                    seeds.forEach(([sx, sy], i) => {
+                        const dd = (x - sx) ** 2 + (y - sy) ** 2;
+                        if (dd < d1) { d2 = d1; b = a; d1 = dd; a = i; } else if (dd < d2) { d2 = dd; b = i; }
+                    });
+                    // distance to the bisector of the two nearest seeds
+                    const gap = Math.hypot(seeds[a][0] - seeds[b][0], seeds[a][1] - seeds[b][1]);
+                    const toWall = (d2 - d1) / (2 * gap);
+                    const f = falloff(x, y);
+                    if (toWall >= wall + 0.6 || f <= 0) continue;
+                    const edge = Math.min(1, (wall + 0.6 - toWall) / 0.6);   // anti-aliased edge
+                    const i = (py * R + px) * 4;
+                    d.data[i] = d.data[i + 1] = d.data[i + 2] = 255;
+                    d.data[i + 3] = 255 * edge * Math.min(1, f * 3);
+                }
+                tc.putImageData(d, 0, 0);
+                g.save();
+                g.setTransform(1, 0, 0, 1, 0, 0);
+                g.imageSmoothingQuality = 'high';
+                g.drawImage(tmp, 0, 0, S, S);
+                g.restore();
+                break;
+            }
         }
         return c;
     }
