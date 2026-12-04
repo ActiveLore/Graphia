@@ -2660,6 +2660,7 @@
             this.dragLayer = l;
             this.dragOffX = x - l.x;
             this.dragOffY = y - l.y;
+            this._moveStart = { layer: l, x: l.x, y: l.y };
         }
         this.mainCanvas.setPointerCapture(e.pointerId);
         this._render();
@@ -2674,6 +2675,10 @@
                 this._commitTransform();
             }
         }
+        // A click without moving the layer leaves no undo step behind.
+        const m = this._moveStart;
+        if (m && m.layer.x === m.x && m.layer.y === m.y) this.undoStack.pop();
+        this._moveStart = null;
         this.dragLayer = null;
     }
 
@@ -3103,7 +3108,7 @@
     cv.addEventListener('pointerup', e => {
         if (this.dragLayer) {
             this.dragLayer = null;
-            this.mainCanvas.style.cursor = 'crosshair';
+            this.mainCanvas.style.cursor = this.tool === 'pointer' ? 'move' : 'crosshair';
         }
         
         if (this.selDrawing) {

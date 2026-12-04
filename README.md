@@ -125,7 +125,7 @@ Apply any of the following to the active layer:
 
 | Shortcut | Action |
 |---|---|
-| `V` | Pointer tool |
+| `V` | Move tool: drag to move the layer, or the selected pixels |
 | `B` | Brush |
 | `W` | Magic wand |
 | `S` | Rectangle select |
