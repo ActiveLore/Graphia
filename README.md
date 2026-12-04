@@ -15,7 +15,7 @@ Menu:
 - Open/save images files. (also: save a selection)
 - Preview box
 - Magic wand
-- Brushes, styles: pencil, round, square, spray, rand. wih dedicated color picker.
+- Brushes, styles: round, square, spray, rand, brush presets and custom image brushes, with a dedicated color picker.
 - Drag/Pointer
 - Resize a layer
 - Rectangle
@@ -57,7 +57,9 @@ A browser-based layered image editor built with plain HTML5 Canvas and JavaScrip
 ### Brush tools
 - Round and Square brushes with smooth, curve-fitted strokes (freehand jitter is smoothed out in real time using quadratic-curve interpolation through recent points, rather than raw jagged line segments).
 - Spray and Rand particle brushes for textured, scattered marks.
-- Adjustable brush size (1–50px) and color for every brush type.
+- Brush presets: Soft round, Airbrush, Chalk, Charcoal, Bristle, Splatter, Leaves, Stars and Grass.
+- Custom brushes made from an image: **Load brush** turns an image file into a brush, and **Brush from selection** turns the selected part of the active layer into one. A PNG with transparency uses its transparency as the brush shape; a fully opaque image uses its darkness (black paints, white does not). The brush paints in the chosen colour, or tick **Image colours** to stamp the image with its own colours. Custom brushes are kept in the browser, so they are still there next time; **Remove brush** deletes one.
+- Adjustable brush size (1–2000px) and color for every brush type; <kbd>[</kbd> and <kbd>]</kbd> make the brush smaller or bigger.
 - Pressure sensitivity via the Pointer Events API - stroke width responds to pen pressure on graphics tablets (falls back to a fixed width for mouse input). Includes smoothing to avoid an oversized dot on first pen contact.
 - Straight-line mode: hold <kbd>Shift</kbd> at any point during a brush stroke to snap the current segment into a straight line from an anchor point to your cursor, live-previewed as you drag. Toggle Shift on/off mid-stroke to mix straight and freehand segments in a single stroke.
 
@@ -127,6 +129,7 @@ Apply any of the following to the active layer:
 |---|---|
 | `V` | Move tool: drag to move the layer, or the selected pixels |
 | `B` | Brush |
+| `[` / `]` | Smaller / bigger brush |
 | `W` | Magic wand |
 | `S` | Rectangle select |
 | `C` | Ellipse select |
