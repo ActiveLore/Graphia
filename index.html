@@ -237,7 +237,7 @@
     }
     #tb-fill {
         padding-top:-2px;
-    }
+    } 
     #tb-circle {
         padding-top: 2px;
         padding-left: 0px;
@@ -395,21 +395,9 @@
       z-index:9999;
       border:0px solid #ff0;
       position:absolute;
-      /* layers panel is at most 250px wide, + 12px gap */
-      right: 262px;
+      right: 231px;
       top: 136px;
-      max-width:400px;
-    }
-
-    /* Preview scales with the browser window: about 20% of its width
-       (never more than 400px), and never taller than 40% of its height.
-       The aspect ratio is kept automatically. */
-    #thumbnail-canvas {
-      display:block;
-      width:auto;
-      height:auto;
-      max-width:min(400px, 20vw);
-      max-height:min(400px, 40vh);
+      max-width:600px;
     }
 
     
@@ -1257,13 +1245,16 @@
         document.getElementById('inputH').value = this.mainCanvas.height;
         document.getElementById('statusSize').textContent = `Canvas: ${this.mainCanvas.width} × ${this.mainCanvas.height}`;
 
-        // Preview fits in a 400px box (longest side), keeping the aspect ratio
-        const maxThumbSize = 400;
-        const thumbScale = Math.min(1, maxThumbSize / Math.max(this.mainCanvas.width, this.mainCanvas.height));
-        const thumbWidth = Math.max(1, Math.round(this.mainCanvas.width * thumbScale));
-        const thumbHeight = Math.max(1, Math.round(this.mainCanvas.height * thumbScale));
+        const maxThumbWidth = 600;
+        const ratio = this.mainCanvas.width / this.mainCanvas.height;
+        const thumbWidth = Math.min(maxThumbWidth, this.mainCanvas.width);
+        const thumbHeight = Math.floor(thumbWidth / ratio);
         this.thumbCanvas.width = thumbWidth;
         this.thumbCanvas.height = thumbHeight;
+        document.getElementById('thumbnail-box').style.height = thumbWidth / 5;
+        document.getElementById('thumbnail-box').style.width = thumbWidth / 5;
+        document.getElementById('thumbnail-canvas').style.width = thumbWidth / 5;
+        document.getElementById('thumbnail-canvas').style.height = (thumbHeight / 5) - 5;
     }
 
     _refreshTabsUI() {
@@ -1852,6 +1843,13 @@
                 0, 0,               // Destination x,y
                 this.thumbCanvas.width, this.thumbCanvas.height  // Destination dimensions
             );
+
+
+        document.getElementById('thumbnail-box').style.height =this.mainCanvas.height /5; 
+        document.getElementById('thumbnail-box').style.width = this.mainCanvas.width /5; 
+
+        document.getElementById('thumbnail-canvas').style.width = this.mainCanvas.width /5; 
+        document.getElementById('thumbnail-canvas').style.height = ((this.mainCanvas.height / 5) - 5);
         }
         
         // Draw selection rectangle
@@ -1993,11 +1991,10 @@
         // Calculate proportional thumbnail dimensions
         const cw = this.mainCanvas.width;
         const ch = this.mainCanvas.height;
-        // Preview fits in a 400px box (longest side), keeping the aspect ratio
-        const maxThumbSize = 400;
-        const thumbScale = Math.min(1, maxThumbSize / Math.max(cw, ch));
-        const thumbWidth = Math.max(1, Math.round(cw * thumbScale));
-        const thumbHeight = Math.max(1, Math.round(ch * thumbScale));
+        const maxThumbWidth = 600; // Your desired max thumbnail width
+        const ratio = cw / ch;
+        const thumbWidth = Math.min(maxThumbWidth, cw);
+        const thumbHeight = Math.floor(thumbWidth / ratio); 
 
         // Update thumbnail dimensions
         this.thumbCanvas.width = thumbWidth;
@@ -2011,6 +2008,12 @@
         }
     
         document.getElementById('statusSize').textContent = `Canvas: ${cw} × ${ch}`;
+
+        document.getElementById('thumbnail-box').style.height =thumbWidth /5; 
+        document.getElementById('thumbnail-box').style.width = thumbWidth /5; 
+
+        document.getElementById('thumbnail-canvas').style.width = thumbWidth /5; 
+        document.getElementById('thumbnail-canvas').style.height = ((this.mainCanvas.height / 5) - 5);
 
         this._refreshLayersPanel();
         this._render();
