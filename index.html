@@ -105,6 +105,13 @@
             left: 111px;
     }
     #main-canvas { display: block; background: #fff; cursor: crosshair; }
+    #selContextMenu {
+        display: none; position: fixed; z-index: 10000; min-width: 150px;
+        background: #2b2b2b; border: 1px solid #555; border-radius: 4px;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.5); padding: 4px 0; font-size: 13px;
+    }
+    #selContextMenu .ctx-item { padding: 6px 14px; cursor: pointer; color: #fff; white-space: nowrap; }
+    #selContextMenu .ctx-item:hover { background: #0095FF; }
     .canvas-wrapper::before {
         content: ''; position: absolute; inset: 0;
         background-image:
@@ -397,6 +404,9 @@
     </style>
     </head>
     <body>
+    <div id="selContextMenu">
+        <div class="ctx-item" id="selMenuInverse">Select inverse</div>
+    </div>
     <div class="editor-container">
 
     <!-- DOCK -->
@@ -450,6 +460,7 @@
         </div>
         <div class="dock-item" data-tool="select" title="Rect Select (S)">Rectangle</div>
         <div class="dock-item" data-tool="selectcircle"  title="Ellipse Select (C)">Ellipse</div>
+        <div class="dock-item" data-tool="selectpoly" title="Polygon Select (P) - click points, click the first point, double-click or Enter to close">Polygon</div>
         <div class="dock-item" data-tool="eraser" title="Eraser (E)">Eraser</div>
         <div id="dock-eraser">
         <label>Size:</label><br />
@@ -509,6 +520,7 @@
     <div class="tool-btn active" data-tool="pointer" title="Pointer (V) to drag...">✥</div>
     <div class="tool-btn" data-tool="select"       title="Rect Select (S)">⬚</div>
     <div class="tool-btn" data-tool="selectcircle" id="tb-circle" title="Ellipse Select (C)">⭘</div>
+    <div class="tool-btn" data-tool="selectpoly"   title="Polygon Select (P) - click points, click the first point, double-click or Enter to close">⬠</div>
     <div class="tool-btn" data-tool="eraser"       id="tb-eraser" title="Eraser (E)">⌫</div>
     <div class="tool-btn" data-tool="fill"         id="tb-fill" title="Fill (F)">▨</div>
     <div class="tool-btn" data-tool="text"         title="Text (T)">T</div>
@@ -931,6 +943,12 @@
             
             // Circle selection
             this.selCircle        = null; // {cx,cy,rx,ry}
+
+            // Polygon selection: {points:[{x,y}], closed:bool}
+            this.selPoly       = null;
+            this.selPolyCursor = null;
+            // When true, the selection is the inverse of the shape/wand selection
+            this.selInverted   = false;
             this.selCircleDrawing = false;
             this.selCircleStartX  = 0;
             this.selCircleStartY  = 0;
@@ -1194,6 +1212,9 @@
         this.selCircle = null;
         this.currentSelection = null;
         this.magicWandSelection = null;
+        this.selPoly = null;
+        this.selPolyCursor = null;
+        this.selInverted = false;
 
         this._refreshTabsUI();
         this._refreshLayersPanel();
@@ -1780,10 +1801,11 @@
         // Clear main canvas
         this.mainCtx.clearRect(0, 0, this.mainCanvas.width, this.mainCanvas.height);
         
-        // Apply zoom transformation
+        // Zoom is applied to the whole canvas element via CSS (see _applyZoomStyle),
+        // so the canvas content is always rendered at 1:1 here.
+        this._applyZoomStyle();
         this.mainCtx.save();
-        this.mainCtx.scale(this.zoomLevel, this.zoomLevel);
-        
+
         // Draw all visible layers in correct order (bottom to top)
         for (let i = 0; i < this.layers.length; i++) {
             const layer = this.layers[i];
@@ -1851,9 +1873,50 @@
             this.mainCtx.stroke();
         }
         
+        // Draw polygon selection (closed, or in progress with a rubber-band line to the cursor)
+        if (this.selPoly && this.selPoly.points.length) {
+            const pts = this.selPoly.points;
+            const ctx = this.mainCtx;
+            ctx.save();
+            ctx.strokeStyle = '#0095FF';
+            ctx.lineWidth = 2 / this.zoomLevel;
+            ctx.setLineDash([5 / this.zoomLevel, 5 / this.zoomLevel]);
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+            if (this.selPoly.closed) {
+                ctx.closePath();
+            } else if (this.selPolyCursor) {
+                ctx.lineTo(this.selPolyCursor.x, this.selPolyCursor.y);
+            }
+            ctx.stroke();
+            if (!this.selPoly.closed) {
+                // Mark the start point: click it to close the polygon
+                ctx.setLineDash([]);
+                const r = 4 / this.zoomLevel;
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(pts[0].x - r, pts[0].y - r, r * 2, r * 2);
+                ctx.strokeRect(pts[0].x - r, pts[0].y - r, r * 2, r * 2);
+            }
+            ctx.restore();
+        }
+
         // Draw selection outline if active
         if (this.currentSelection) {
             this._drawSelectionOutline(this.currentSelection, this.activeLayer);
+        }
+
+        // Inverted selection: also outline the canvas border, since everything
+        // outside the shape (up to the canvas edge) is now selected.
+        if (this.selInverted && this._hasSelection()) {
+            const ctx = this.mainCtx;
+            ctx.save();
+            ctx.strokeStyle = '#0095FF';
+            ctx.lineWidth = 2 / this.zoomLevel;
+            ctx.setLineDash([5 / this.zoomLevel, 5 / this.zoomLevel]);
+            const inset = 1 / this.zoomLevel;
+            ctx.strokeRect(inset, inset, this.mainCanvas.width - inset * 2, this.mainCanvas.height - inset * 2);
+            ctx.restore();
         }
 
         this.mainCtx.restore();
@@ -2034,57 +2097,158 @@
     _handleFill(x, y) {
         const l = this.activeLayer;
         if (!l) return;
-        
-        const px = x - l.x;
-        const py = y - l.y;
-        
-        if (this.selCircle && (this.selCircle.rx > 0 || this.selCircle.ry > 0)) {
-            // Fill within circle selection
-            l.ctx.save();
-            l.ctx.beginPath();
-            l.ctx.ellipse(
-            this.selCircle.cx - l.x,
-            this.selCircle.cy - l.y,
-            this.selCircle.rx,
-            this.selCircle.ry,
-            0, 0, Math.PI * 2
-            );
-            l.ctx.clip();
-            l.ctx.fillStyle = this.color;
-            l.ctx.fillRect(0, 0, l.canvas.width, l.canvas.height);
-            l.ctx.restore();
-            this.selCircle = null;
+
+        if (this._hasSelection()) {
+            // Fill within the selection (any shape, inverted or not)
+            this._fillSelection(l, this.color);
             this._render();
-            } else if (this.sel && this.sel.w > 0 && this.sel.h > 0) {
-                // Fill within rectangle selection
-                l.ctx.save();
-                l.ctx.beginPath();
-                l.ctx.rect(
-                this.sel.x - l.x,
-                this.sel.y - l.y,
-                this.sel.w,
-                this.sel.h
-                );
-                l.ctx.clip();
-                l.ctx.fillStyle = this.color;
-                l.ctx.fillRect(0, 0, l.canvas.width, l.canvas.height);
-                l.ctx.restore();
-                this.sel = null;
-                this._render();
-                } else {
-                    // Flood fill at click position
-                    this._floodFill(l, px, py, this.color);
-                }
-            }
-            
+        } else {
+            // Flood fill at click position
+            this._floodFill(l, x - l.x, y - l.y, this.color);
+        }
+    }
+
             _normalizeRect(x1,y1,x2,y2) {
             return { x: Math.min(x1,x2), y: Math.min(y1,y2), w: Math.abs(x2-x1), h: Math.abs(y2-y1) };
         }
         
+        // ---- Selection helpers -------------------------------------------
+        // Every selection type (rectangle, ellipse, polygon, magic wand, and
+        // their inverse) is turned into one canvas-sized alpha mask, so copy,
+        // cut and fill work the same way for all of them.
+
+        _clearSelection() {
+            this.sel = null;
+            this.selCircle = null;
+            this.selPoly = null;
+            this.selPolyCursor = null;
+            this.selInverted = false;
+            this.currentSelection = null;
+            this.magicWandSelection = null;
+        }
+
+        _hasSelection() {
+            return !!(
+                (this.sel && this.sel.w > 0 && this.sel.h > 0) ||
+                (this.selCircle && this.selCircle.rx > 0 && this.selCircle.ry > 0) ||
+                (this.selPoly && this.selPoly.closed && this.selPoly.points.length >= 3) ||
+                (this.magicWandSelection && this.magicWandSelection.pixels && this.magicWandSelection.pixels.length)
+            );
+        }
+
+        // Adds the current shape selection (world coordinates) as a path on ctx.
+        _selectionPath(ctx) {
+            if (this.selPoly && this.selPoly.closed && this.selPoly.points.length >= 3) {
+                const pts = this.selPoly.points;
+                ctx.moveTo(pts[0].x, pts[0].y);
+                for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+                ctx.closePath();
+            } else if (this.selCircle && this.selCircle.rx > 0 && this.selCircle.ry > 0) {
+                const { cx, cy, rx, ry } = this.selCircle;
+                ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+            } else if (this.sel && this.sel.w > 0 && this.sel.h > 0) {
+                ctx.rect(this.sel.x, this.sel.y, this.sel.w, this.sel.h);
+            }
+        }
+
+        _hasShapeSelection() {
+            return !!(
+                (this.sel && this.sel.w > 0 && this.sel.h > 0) ||
+                (this.selCircle && this.selCircle.rx > 0 && this.selCircle.ry > 0) ||
+                (this.selPoly && this.selPoly.closed && this.selPoly.points.length >= 3)
+            );
+        }
+
+        // Canvas-sized mask: opaque where selected, transparent elsewhere.
+        _selectionMask() {
+            if (!this._hasSelection()) return null;
+            const W = this.mainCanvas.width, H = this.mainCanvas.height;
+            const mask = document.createElement('canvas');
+            mask.width = W;
+            mask.height = H;
+            const c = mask.getContext('2d');
+
+            if (this._hasShapeSelection()) {
+                c.fillStyle = '#000';
+                c.beginPath();
+                this._selectionPath(c);
+                c.fill();
+            } else {
+                // Magic wand pixels are in layer coordinates; shift them to world coordinates.
+                const wand = this.magicWandSelection;
+                const ox = wand.x - wand.layerX, oy = wand.y - wand.layerY;
+                const img = c.createImageData(W, H);
+                const d = img.data;
+                for (const key of wand.pixels) {
+                    const comma = key.indexOf(',');
+                    const wx = +key.slice(0, comma) + ox;
+                    const wy = +key.slice(comma + 1) + oy;
+                    if (wx < 0 || wy < 0 || wx >= W || wy >= H) continue;
+                    d[(wy * W + wx) * 4 + 3] = 255;
+                }
+                c.putImageData(img, 0, 0);
+            }
+
+            if (this.selInverted) {
+                c.globalCompositeOperation = 'xor';
+                c.fillStyle = '#000';
+                c.fillRect(0, 0, W, H);
+            }
+            return mask;
+        }
+
+        // Bounding box of the selection in world coordinates, clipped to the canvas.
+        _selectionBounds() {
+            if (!this._hasSelection()) return null;
+            const W = this.mainCanvas.width, H = this.mainCanvas.height;
+            let x1, y1, x2, y2;
+            if (this.selInverted) {
+                x1 = 0; y1 = 0; x2 = W; y2 = H;
+            } else if (this.selPoly && this.selPoly.closed && this.selPoly.points.length >= 3) {
+                const xs = this.selPoly.points.map(p => p.x), ys = this.selPoly.points.map(p => p.y);
+                x1 = Math.min(...xs); y1 = Math.min(...ys); x2 = Math.max(...xs); y2 = Math.max(...ys);
+            } else if (this.selCircle && this.selCircle.rx > 0 && this.selCircle.ry > 0) {
+                const { cx, cy, rx, ry } = this.selCircle;
+                x1 = cx - rx; y1 = cy - ry; x2 = cx + rx; y2 = cy + ry;
+            } else if (this.sel && this.sel.w > 0 && this.sel.h > 0) {
+                x1 = this.sel.x; y1 = this.sel.y; x2 = this.sel.x + this.sel.w; y2 = this.sel.y + this.sel.h;
+            } else {
+                const w = this.magicWandSelection;
+                x1 = w.x; y1 = w.y; x2 = w.x + w.width + 1; y2 = w.y + w.height + 1;
+            }
+            x1 = Math.max(0, Math.floor(x1)); y1 = Math.max(0, Math.floor(y1));
+            x2 = Math.min(W, Math.ceil(x2));  y2 = Math.min(H, Math.ceil(y2));
+            if (x2 <= x1 || y2 <= y1) return null;
+            return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+        }
+
+        _invertSelection() {
+            if (!this._hasSelection()) return;
+            this.selInverted = !this.selInverted;
+            this._render();
+        }
+
+        // Fill the selected area of a layer with a color.
+        _fillSelection(l, color) {
+            const mask = this._selectionMask();
+            if (!l || !mask) return false;
+            this._ensureLayerFlattened(l);
+            const tmp = document.createElement('canvas');
+            tmp.width = l.canvas.width;
+            tmp.height = l.canvas.height;
+            const tc = tmp.getContext('2d');
+            tc.fillStyle = color;
+            tc.fillRect(0, 0, tmp.width, tmp.height);
+            tc.globalCompositeOperation = 'destination-in';
+            tc.drawImage(mask, -l.x, -l.y);
+            l.ctx.drawImage(tmp, 0, 0);
+            return true;
+        }
+
         _copySelection() {
 
             // Copy whole layers if any are multi-selected in the layers panel
-            if (this.selectedLayers) {
+            if (this.selectedLayers && this.selectedLayers.length) {
                 this.clipboard = {
                     type: 'layers',
                     layers: this.selectedLayers.map(idx => {
@@ -2101,160 +2265,31 @@
             }
 
             const l = this.activeLayer; if (!l) return;
-        
-            if (this.selCircle && (this.selCircle.rx > 0 || this.selCircle.ry > 0)) {
+            if (!this._hasSelection()) return;
 
-                  // ellipse selection copy (excluding stroke)
-                console.log('Copying ellipse selection without stroke');
-                
-                if (!this.selCircle || (this.selCircle.rx <= 0 && this.selCircle.ry <= 0)) {
-                    console.error('No valid ellipse selection to copy!');
-                    return;
-                }
-                
-                try {
-                
-                    this.saveState();
-                    const strokeWidth = 2 / this.zoomLevel;
-                
-                    const diameterX = this.selCircle.rx * 2;
-                    const diameterY = this.selCircle.ry * 2;
-                    const tmp = document.createElement('canvas');
-                    tmp.width = diameterX;
-                    tmp.height = diameterY;
-                    const ctx = tmp.getContext('2d');
-                
-                    const x = (this.selCircle.cx - l.x) - this.selCircle.rx;
-                    const y = (this.selCircle.cy - l.y) - this.selCircle.ry;
-                
-                    ctx.clearRect(0, 0, tmp.width, tmp.height);
-                
-                    const innerRx = this.selCircle.rx - (strokeWidth/2);
-                    const innerRy = this.selCircle.ry - (strokeWidth/2);
-                    const safeInnerRx = Math.max(innerRx, 0);
-                    const safeInnerRy = Math.max(innerRy, 0);
-                
-                    // Set clipping path to the inner area
-                    ctx.beginPath();
-                    ctx.ellipse(
-                        this.selCircle.rx,
-                        this.selCircle.ry,
-                        safeInnerRx,
-                        safeInnerRy,
-                        0,
-                        0,
-                        Math.PI * 2
-                    );
-                    ctx.clip();
-              
-                    ctx.drawImage(
-                        this.mainCanvas,
-                        x + (strokeWidth/2),
-                        y + (strokeWidth/2),
-                        diameterX - strokeWidth,
-                        diameterY - strokeWidth,
-                        0,
-                        0,
-                        diameterX,
-                        diameterY
-                    );
-                
-                    this.clipboard = {
-                        type: 'canvas',
-                        canvas: tmp,
-                        x: x + l.x + (strokeWidth/2),
-                        y: y + l.y + (strokeWidth/2),
-                        worldX: l.x,
-                        worldY: l.y,
-                        rx: safeInnerRx,
-                        ry: safeInnerRy
-                    };
-                
-                    this.selCircle = null;
-                    console.log(`Ellipse copied successfully (excluded ${strokeWidth}px stroke)!`);
-                } catch (e) {
-                    console.error('Error copying ellipse:', e);
-                    this.selCircle = null;
-                }
+            this._ensureLayerFlattened(l);
+            const mask = this._selectionMask();
+            const b = this._selectionBounds();
+            if (!mask || !b) return;
 
-            } else if (this.sel && this.sel.w > 0 && this.sel.h > 0) {
+            // Copy the active layer's pixels inside the selection shape.
+            const tmp = document.createElement('canvas');
+            tmp.width = b.w;
+            tmp.height = b.h;
+            const tc = tmp.getContext('2d');
+            tc.drawImage(l.canvas, l.x - b.x, l.y - b.y);
+            tc.globalCompositeOperation = 'destination-in';
+            tc.drawImage(mask, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
 
-                this.saveState();
-                
-                const tmp = document.createElement('canvas');
-                tmp.width = this.sel.w-2;
-                tmp.height = this.sel.h-2;
-                const ctx = tmp.getContext('2d');
-
-                let world = {};
-
-                world.x = this.sel.x+1;
-                world.y = this.sel.y+1;
-                world.w = this.sel.w;
-                world.h = this.sel.h;
-
-                this.sel = null;
-
-                ctx.drawImage(
-                    this.mainCanvas,  // or whatever your main canvas is called
-                    world.x,       // source x
-                    world.y,       // source y
-                    world.w,       // source width
-                    world.h,       // source height
-                    0,             // destination x
-                    0,             // destination y
-                    world.w,       // destination width
-                    world.h        // destination height
-                );
-
-                this.clipboard = {
-                    type: 'canvas',
-                    canvas: tmp,      // store the canvas element, not the context
-                    x: world.x,
-                    y: world.y,
-                    worldX: l.x,
-                    worldY: l.y
-                };
-
-            } else if (this.magicWandSelection) {
-                const { x, y, width, height, layerX, layerY } = this.magicWandSelection;
-                
-                const tmp = document.createElement('canvas');
-                tmp.width = width;
-                tmp.height = height;
-                const tc = tmp.getContext('2d');
-                
-                // Draw the full bounding box first
-                tc.drawImage(l.canvas, layerX, layerY, width, height, 0, 0, width, height);
-                
-                // Create mask from selectedPixels and apply it
-                const maskData = tc.createImageData(width, height);
-                const maskPixels = maskData.data;
-                
-                // Mark all pixels transparent except selected ones
-                for (let i = 0; i < maskPixels.length; i += 4) {
-                    maskPixels[i + 3] = 0; // fully transparent by default
-                }
-                
-                this.magicWandSelection.pixels.forEach(pixelKey => {
-                    const [px, py] = pixelKey.split(',').map(Number);
-                    const idx = ((py - layerY) * width + (px - layerX)) * 4;
-                    if (idx >= 0 && idx < maskPixels.length) {
-                        maskPixels[idx + 3] = 255; // opaque for selected pixels
-                    }
-                });
-                
-                tc.putImageData(maskData, 0, 0);
-                
-                this.clipboard = { 
-                    type: 'canvas', 
-                    canvas: tmp, 
-                    x: x,
-                    y: y,
-                    worldX: x,
-                    worldY: y
-                };
-            } 
+            // Pasting puts the piece back exactly where it was copied from.
+            this.clipboard = {
+                type: 'canvas',
+                canvas: tmp,
+                x: b.x,
+                y: b.y,
+                worldX: b.x,
+                worldY: b.y
+            };
         }
 
     _saveSelectionAsImage() {
@@ -2355,111 +2390,28 @@
 
         _deselect() {
             if(this.tool != 'fill' || this.tool != 'select') {
-                this.sel = null;
-                this.selCircle = null;
-                this.currentSelection = null;
-                this.magicWandSelection = null;
+                this._clearSelection();
                 this._render();
             }
         }
         
- _cutSelection() {
-    console.log('CUT called. Selection state:',
-        'selCircle:', this.selCircle,
-        'sel:', this.sel,
-        'magicWand:', this.magicWandSelection,
-        'activeLayer:', this.activeLayer?.name,
-        'zoomLevel:', this.zoomLevel);
+    _cutSelection() {
+        const l = this.activeLayer;
+        if (!l || !this._hasSelection()) return;
 
-    this.saveState();
-    const l = this.activeLayer;
-    if (!l) {
-        console.log('ERROR: No active layer for cut operation');
-        return;
-    }
-
-    // First handle ellipse cut
-    if (this.selCircle && this.selCircle.rx > 0 && this.selCircle.ry > 0) {
-        console.log('Cutting ellipse at:',
-            'cx:', this.selCircle.cx,
-            'cy:', this.selCircle.cy,
-            'rx:', this.selCircle.rx,
-            'ry:', this.selCircle.ry,
-            'layer offset:', l.x, l.y);
-
-        try {
-            l.ctx.save();
-            l.ctx.globalCompositeOperation = 'destination-out';
-            l.ctx.beginPath();
-            l.ctx.ellipse(
-                this.selCircle.cx - l.x,
-                this.selCircle.cy - l.y,
-                this.selCircle.rx,
-                this.selCircle.ry,
-                0, 0, Math.PI * 2
-            );
-            l.ctx.fill();
-            l.ctx.restore();
-            this.selCircle = null;
-        } catch (e) {
-            console.error('Error cutting ellipse:', e);
-        }
-    }
-    // Then handle rectangle cut - FIXED VERSION
-    else if (this.sel && this.sel.w > 0 && this.sel.h > 0) {
-        console.log('Cutting rectangle with:',
-            'x:', this.sel.x,
-            'y:', this.sel.y,
-            'w:', this.sel.w,
-            'h:', this.sel.h,
-            'layer offset:', l.x, l.y,
-            'zoom adjusted:', this.sel.x - l.x, this.sel.y - l.y);
-
-        // Verify the rectangle is valid
-        if (isNaN(this.sel.x) || isNaN(this.sel.y) ||
-            isNaN(this.sel.w) || isNaN(this.sel.h)) {
-            console.error('Invalid rectangle coordinates:', this.sel);
-            return;
-        }
-
-        // Clear with zoom-adjusted coordinates
+        // Cut = copy to clipboard, then clear the selected pixels.
+        this._copySelection();
+        this.saveState();
+        this._ensureLayerFlattened(l);
+        const mask = this._selectionMask();
         l.ctx.save();
         l.ctx.globalCompositeOperation = 'destination-out';
-        l.ctx.clearRect(
-            this.sel.x - l.x,
-            this.sel.y - l.y,
-            this.sel.w,
-            this.sel.h
-        );
+        l.ctx.drawImage(mask, -l.x, -l.y);
         l.ctx.restore();
 
-        this.sel = null;
+        this._clearSelection();
+        this._render();
     }
-    // Magic wand is already working
-    else if (this.magicWandSelection) {
-        console.log('Cutting magic wand selection');
-        const { layerX, layerY, width, height } = this.magicWandSelection;
-        const imageData = l.ctx.getImageData(layerX, layerY, width, height);
-        const data = imageData.data;
-
-        this.magicWandSelection.pixels.forEach(pixelKey => {
-            const [px, py] = pixelKey.split(',').map(Number);
-            const idx = ((py - layerY) * width + (px - layerX)) * 4;
-            if (idx >= 0 && idx < data.length) {
-                data[idx + 3] = 0;
-            }
-        });
-
-        l.ctx.putImageData(imageData, layerX, layerY);
-        this.magicWandSelection = null;
-    }
-    else {
-        console.log('ERROR: No valid selection found for cutting');
-        return;
-    }
-
-    this._deselect();
-}
 
         _mergeLayers() {
             this.saveState();
@@ -2553,6 +2505,45 @@
         this._render();
     }
 
+    _closePolygonSelection() {
+        if (!this.selPoly || this.selPoly.closed) return;
+        const pts = this.selPoly.points;
+        // A double-click can add the same point twice; drop near-duplicates at the end.
+        while (pts.length > 1) {
+            const a = pts[pts.length - 1], b = pts[pts.length - 2];
+            if (Math.hypot(a.x - b.x, a.y - b.y) <= 1) pts.pop(); else break;
+        }
+        if (pts.length >= 3) {
+            this.selPoly.closed = true;
+        } else {
+            this.selPoly = null; // not enough points for an area
+        }
+        this.selPolyCursor = null;
+        this._render();
+    }
+
+    // Called whenever the active tool changes.
+    _onToolChanged() {
+        // Bake any layer rotation into its pixels once the rotate tool is put down,
+        // so every other tool (effects, selections, text, wand...) works on the
+        // rotated result instead of the unrotated original.
+        if (this.tool !== 'rotate') this._flattenAllRotations();
+        // Drop an unfinished polygon when switching away from the polygon tool.
+        if (this.tool !== 'selectpoly' && this.selPoly && !this.selPoly.closed) {
+            this.selPoly = null;
+            this.selPolyCursor = null;
+        }
+        this._render();
+    }
+
+    _flattenAllRotations() {
+        let changed = false;
+        this.layers.forEach(l => {
+            if (l.rotation) { this._flattenLayerRotation(l); changed = true; }
+        });
+        if (changed) this._refreshLayersPanel();
+    }
+
     _ensureLayerFlattened(layer) {
         if (layer && layer.rotation) {
             this._flattenLayerRotation(layer);
@@ -2632,11 +2623,6 @@
         layer.rotation = 0;
     }
 
-    _canvasXY(e) {
-        const r = this.mainCanvas.getBoundingClientRect();
-    return { x: Math.round(e.clientX - r.left), y: Math.round(e.clientY - r.top) };
-    }
-
     _bindCanvas() {
 
         // center canvas by default
@@ -2646,7 +2632,33 @@
         document.getElementById('canvasWrapper').style.top = '-12px';
 
         const cv = this.mainCanvas;
-        cv.addEventListener('contextmenu', e => e.preventDefault());
+        // Right-click on a selection shows the selection context menu.
+        // (The rotate tool uses the right button itself, so no menu there.)
+        const selMenu = document.getElementById('selContextMenu');
+        const hideSelMenu = () => { selMenu.style.display = 'none'; };
+        cv.addEventListener('contextmenu', e => {
+            e.preventDefault();
+            if (this.tool === 'rotate' || !this._hasSelection()) { hideSelMenu(); return; }
+            selMenu.style.display = 'block';
+            // Keep the menu inside the viewport
+            const mw = selMenu.offsetWidth, mh = selMenu.offsetHeight;
+            selMenu.style.left = Math.min(e.clientX, window.innerWidth - mw - 4) + 'px';
+            selMenu.style.top  = Math.min(e.clientY, window.innerHeight - mh - 4) + 'px';
+        });
+        document.getElementById('selMenuInverse').addEventListener('click', () => {
+            hideSelMenu();
+            this._invertSelection();
+        });
+        document.addEventListener('pointerdown', e => {
+            if (!selMenu.contains(e.target)) hideSelMenu();
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') hideSelMenu(); });
+        window.addEventListener('blur', hideSelMenu);
+
+        // Double-click closes an in-progress polygon selection.
+        cv.addEventListener('dblclick', () => {
+            if (this.tool === 'selectpoly') this._closePolygonSelection();
+        });
         // touch-action: none lets the browser hand touch/pen input straight to us
         // as pointer events instead of trying to scroll/zoom the page with it.
         cv.style.touchAction = 'none';
@@ -2744,13 +2756,12 @@
             switch (this.tool) {
                 case 'wand':
 
-                const rect = cv.getBoundingClientRect();
-                const canvasX = e.clientX - rect.left;
-                const canvasY = e.clientY - rect.top;
-            
+                const { x: canvasX, y: canvasY } = this._canvasXY(e);
+
                 // Make selection
+                this._clearSelection();
                 const selection = this.magicWand.select(canvasX, canvasY);
-                 this.magicWandSelection = this.magicWand.select(canvasX, canvasY);
+                this.magicWandSelection = selection;
                 if (selection && selection.width > 0 && selection.height > 0) {
                     this.currentSelection = selection;
                     this._render();
@@ -2806,20 +2817,39 @@
             this.startDrawing(e,x,y);
         break;
         case 'select':
-        this.selCircle   = null;
+        this._clearSelection();
         this.selDrawing  = true;
         this.selStartX   = x;
         this.selStartY   = y;
         this.sel         = { x, y, w: 0, h: 0 };
         break;
-        
+
         case 'selectcircle':
-        this.sel               = null;
+        this._clearSelection();
         this.selCircleDrawing  = true;
         this.selCircleStartX   = x;
         this.selCircleStartY   = y;
         this.selCircle         = { cx: x, cy: y, rx: 0, ry: 0 };
         break;
+
+        case 'selectpoly': {
+            // Click to add points; click the first point, double-click or press Enter to close.
+            if (!this.selPoly || this.selPoly.closed) {
+                this._clearSelection();
+                this.selPoly = { points: [{ x, y }], closed: false };
+            } else {
+                const pts = this.selPoly.points;
+                const first = pts[0], last = pts[pts.length - 1];
+                const closeDist = 8 / this.zoomLevel;
+                if (pts.length >= 3 && Math.hypot(x - first.x, y - first.y) <= closeDist) {
+                    this._closePolygonSelection();
+                } else if (Math.hypot(x - last.x, y - last.y) > 1) {
+                    pts.push({ x, y });
+                }
+            }
+            this._render();
+            break;
+        }
 
         case 'eraser':
              this._ensureLayerFlattened(this.activeLayer);
@@ -2839,26 +2869,10 @@
             this._ensureLayerFlattened(l);
             const px = x - l.x, py = y - l.y;
             
-            if (this.selCircle && (this.selCircle.rx > 0 || this.selCircle.ry > 0)) {
-            const {cx, cy, rx, ry} = this.selCircle;
-            l.ctx.save();
-            l.ctx.beginPath();
-            l.ctx.ellipse(cx - l.x, cy - l.y, rx, ry, 0, 0, Math.PI * 2);
-            l.ctx.clip();
-            l.ctx.fillStyle = this.color;
-            l.ctx.fill();
-            l.ctx.restore();
-            this.selCircle = null;
-            this._render();
-            } else if (this.sel && this.sel.w > 0 && this.sel.h > 0) {
-                l.ctx.save();
-                l.ctx.beginPath();
-                l.ctx.rect(this.sel.x - l.x, this.sel.y - l.y, this.sel.w, this.sel.h);
-                l.ctx.clip();
-                l.ctx.fillStyle = this.color;
-                l.ctx.fillRect(this.sel.x - l.x, this.sel.y - l.y, this.sel.w, this.sel.h);
-                l.ctx.restore();
-                this.sel = null;
+            if (this._hasSelection()) {
+                // Fill within the selection (rectangle, ellipse, polygon, wand, or inverted)
+                this.saveState();
+                this._fillSelection(l, this.color);
                 this._render();
                 } else {
                     this._floodFill(l, px, py, this.color);
@@ -2900,6 +2914,12 @@
 
     if (this.selDrawing && this.tool === 'select') {
         this.sel = this._normalizeRect(this.selStartX, this.selStartY, x, y);
+        this._render();
+        return;
+    }
+
+    if (this.tool === 'selectpoly' && this.selPoly && !this.selPoly.closed) {
+        this.selPolyCursor = { x, y };
         this._render();
         return;
     }
@@ -3350,52 +3370,8 @@
     _fillLayer(l) {
         if (!l) return;
 
-        // Magic wand selection: fill exactly the selected pixels.
-        if (this.magicWandSelection && this.magicWandSelection.pixels && this.magicWandSelection.pixels.length) {
-            l.ctx.save();
-            l.ctx.fillStyle = this.color;
-            this.magicWandSelection.pixels.forEach(pixelKey => {
-                const [px, py] = pixelKey.split(',').map(Number);
-                l.ctx.fillRect(px, py, 1, 1);
-            });
-            l.ctx.restore();
-            return;
-        }
-
-        // Circle/ellipse selection.
-        if (this.selCircle && (this.selCircle.rx > 0 || this.selCircle.ry > 0)) {
-            l.ctx.save();
-            l.ctx.beginPath();
-            l.ctx.ellipse(
-                this.selCircle.cx - l.x,
-                this.selCircle.cy - l.y,
-                this.selCircle.rx,
-                this.selCircle.ry,
-                0, 0, Math.PI * 2
-            );
-            l.ctx.clip();
-            l.ctx.fillStyle = this.color;
-            l.ctx.fillRect(0, 0, l.canvas.width, l.canvas.height);
-            l.ctx.restore();
-            return;
-        }
-
-        // Rectangle selection.
-        if (this.sel && this.sel.w > 0 && this.sel.h > 0) {
-            l.ctx.save();
-            l.ctx.beginPath();
-            l.ctx.rect(
-                this.sel.x - l.x,
-                this.sel.y - l.y,
-                this.sel.w,
-                this.sel.h
-            );
-            l.ctx.clip();
-            l.ctx.fillStyle = this.color;
-            l.ctx.fillRect(0, 0, l.canvas.width, l.canvas.height);
-            l.ctx.restore();
-            return;
-        }
+        // Any selection (rectangle, ellipse, polygon, wand, inverted): fill only inside it.
+        if (this._fillSelection(l, this.color)) return;
 
         // No selection - fill the whole layer.
         l.ctx.save();
@@ -4125,11 +4101,12 @@
                 this._stopContinuousRotate();
                 this.rotateActive = false;
                 const cursors = {
-                    pointer: 'default', wand: 'crosshair', brush: 'default', select: 'crosshair', selectcircle: 'crosshair',
+                    pointer: 'default', wand: 'crosshair', brush: 'default', select: 'crosshair', selectcircle: 'crosshair', selectpoly: 'crosshair',
                     eraser: 'cell', fill: 'crosshair', text: 'text', rotate: 'grab'
                 };
                 this.mainCanvas.style.cursor = cursors[this.tool] || 'crosshair';
                 document.getElementById('statusTool').textContent = `Tool: ${btn.title.split(' (')[0]}`;
+                this._onToolChanged();
             
             });
         });
@@ -4142,11 +4119,12 @@
                 this._stopContinuousRotate();
                 this.rotateActive = false;
                 const cursors = {
-                    pointer: 'default', wand: 'crosshair', brush: 'default', select: 'crosshair', selectcircle: 'crosshair',
+                    pointer: 'default', wand: 'crosshair', brush: 'default', select: 'crosshair', selectcircle: 'crosshair', selectpoly: 'crosshair',
                     eraser: 'cell', fill: 'crosshair', text: 'text', rotate: 'grab'
                 };
                 this.mainCanvas.style.cursor = cursors[this.tool] || 'crosshair';
                 document.getElementById('statusTool').textContent = `Tool: ${btn.title.split(' (')[0]}`;
+                this._onToolChanged();
 
                 // #dock-brush, #dock-wand, #dock-eraser, #dock-fill
 
@@ -4258,6 +4236,7 @@
                     case 'e': e.preventDefault(); this._mergeSelectedLayers(); break;
                     case 'a':
                     e.preventDefault();
+                this._clearSelection();
                 this.sel = {x:0, y:0, w:this.mainCanvas.width, h:this.mainCanvas.height};
                 this._render();
                 break;
@@ -4274,9 +4253,22 @@
             case 'f': document.querySelector('[data-tool="fill"]').click();         break;
             case 't': document.querySelector('[data-tool="text"]').click();         break;
             case 'r': document.querySelector('[data-tool="rotate"]').click();       break;
+            case 'p': document.querySelector('[data-tool="selectpoly"]').click();   break;
+            case 'enter':
+            if (this.tool === 'selectpoly') this._closePolygonSelection();
+            break;
+            case 'backspace':
+            // Remove the last point of an unfinished polygon
+            if (e.target.matches && e.target.matches('input, textarea, select')) break;
+            if (this.tool === 'selectpoly' && this.selPoly && !this.selPoly.closed) {
+                e.preventDefault();
+                this.selPoly.points.pop();
+                if (!this.selPoly.points.length) this.selPoly = null;
+                this._render();
+            }
+            break;
             case 'escape':
-            this.sel       = null;
-            this.selCircle = null;
+            this._clearSelection();
             this._render();
             break;
         }
@@ -4360,13 +4352,25 @@
 
     // Add zoom level to status
     document.getElementById('statusZoom').textContent = `Zoom: ${Math.round(this.zoomLevel * 100)}%`;
+
     }
 
-    // NEW: Zoom methods
+    // Zoom methods: zoom scales the whole canvas element, not its content.
     setZoom(level) {
         this.zoomLevel = Math.max(0.1, Math.min(10, level));
         this._updateStatus();
         this._render();
+    }
+
+    _applyZoomStyle() {
+        const cv = this.mainCanvas;
+        const w = Math.round(cv.width * this.zoomLevel) + 'px';
+        const h = Math.round(cv.height * this.zoomLevel) + 'px';
+        if (cv.style.width !== w) cv.style.width = w;
+        if (cv.style.height !== h) cv.style.height = h;
+        // Show crisp pixels when zoomed in, smooth when zoomed out.
+        const rendering = this.zoomLevel > 1 ? 'pixelated' : 'auto';
+        if (cv.style.imageRendering !== rendering) cv.style.imageRendering = rendering;
     }
 
     zoomIn() {
@@ -4378,9 +4382,11 @@
     }
 
     _canvasXY(e) {
-        const r = this.mainCanvas.getBoundingClientRect();
-        const x = (e.clientX - r.left) / this.zoomLevel;
-        const y = (e.clientY - r.top) / this.zoomLevel;
+        // Map screen coordinates to canvas pixels, whatever the CSS (zoom) size is.
+        const cv = this.mainCanvas;
+        const r = cv.getBoundingClientRect();
+        const x = (e.clientX - r.left) * (cv.width / r.width);
+        const y = (e.clientY - r.top) * (cv.height / r.height);
     return { x: Math.round(x), y: Math.round(y) };
     }
 
@@ -4422,6 +4428,9 @@
         this.tool = state.tool;
         this.color = state.color;
         this.zoomLevel = state.zoomLevel;
+
+        // Rotation only stays live while the rotate tool is in use.
+        if (this.tool !== 'rotate') this._flattenAllRotations();
         
         this._refreshLayersPanel();
         this._render();
