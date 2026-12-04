@@ -55,49 +55,49 @@ A browser-based layered image editor built with plain HTML5 Canvas and JavaScrip
 ## Features
 
 ### Brush tools
-- **Round** and **Square** brushes with smooth, curve-fitted strokes (freehand jitter is smoothed out in real time using quadratic-curve interpolation through recent points, rather than raw jagged line segments).
-- **Spray** and **Rand** particle brushes for textured, scattered marks.
+- Round and Square brushes with smooth, curve-fitted strokes (freehand jitter is smoothed out in real time using quadratic-curve interpolation through recent points, rather than raw jagged line segments).
+- Spray and Rand particle brushes for textured, scattered marks.
 - Adjustable brush size (1–50px) and color for every brush type.
-- **Pressure sensitivity** via the Pointer Events API - stroke width responds to pen pressure on graphics tablets (falls back to a fixed width for mouse input). Includes smoothing to avoid an oversized dot on first pen contact.
-- **Straight-line mode**: hold <kbd>Shift</kbd> at any point during a brush stroke to snap the current segment into a straight line from an anchor point to your cursor, live-previewed as you drag. Toggle Shift on/off mid-stroke to mix straight and freehand segments in a single stroke.
+- Pressure sensitivity via the Pointer Events API - stroke width responds to pen pressure on graphics tablets (falls back to a fixed width for mouse input). Includes smoothing to avoid an oversized dot on first pen contact.
+- Straight-line mode: hold <kbd>Shift</kbd> at any point during a brush stroke to snap the current segment into a straight line from an anchor point to your cursor, live-previewed as you drag. Toggle Shift on/off mid-stroke to mix straight and freehand segments in a single stroke.
 
 ### Selection & fill
-- **Rectangle select** and **Ellipse select** tools.
-- **Magic wand** selection by color/region.
-- **Fill** tool - fills the current selection (rectangle or ellipse) with the active color, or flood-fills contiguous pixels when there's no selection.
+- Rectangle select and Ellipse select tools.
+- Magic wand selection by color/region.
+- Fill tool - fills the current selection (rectangle or ellipse) with the active color, or flood-fills contiguous pixels when there's no selection.
 - Copy, cut, and paste selections (<kbd>Ctrl+C</kbd> / <kbd>Ctrl+X</kbd> / <kbd>Ctrl+V</kbd>), and select-all (<kbd>Ctrl+A</kbd>).
 - Save just the current selection out as its own image file.
 
 ### Shapes
 A built-in library of vector shape templates you can stamp onto a new layer, auto-scaled to the canvas:
-- **Basic**: line, box, triangle
-- **Geometric**: circle, star, pentagram, diamond, pentagon, hexagon
-- **Symbols**: cross, lightning bolt, house, zigzag, arrow, gear
-- **Curves**: heart, spiral, infinity - drawn with smooth quadratic curves rather than straight segments
+- Basic: line, box, triangle
+- Geometric: circle, star, pentagram, diamond, pentagon, hexagon
+- Symbols: cross, lightning bolt, house, zigzag, arrow, gear
+- Curves: heart, spiral, infinity - drawn with smooth quadratic curves rather than straight segments
 
 ### Text
 - Insert editable text as its own layer.
 - Custom font family (type any font name, or pick from a bundled list of sans-serif, serif, monospace, and decorative system fonts).
-- Optional **font detection** (Chrome/Edge) to pull in fonts actually installed on your machine.
+- Optional font detection (Chrome/Edge) to pull in fonts actually installed on your machine.
 - Adjustable font size.
 
 ### Layers
 - Add, duplicate, delete, show/hide and reorder layers (drag a layer onto another to move it), each with a thumbnail and its own opacity.
-- Per-layer **visibility toggle**.
-- Per-layer **opacity slider** (0–100%).
-- **Merge selected layers** (<kbd>Ctrl+E</kbd>).
+- Per-layer visibility toggle.
+- Per-layer opacity slider (0–100%).
+- Merge selected layers (<kbd>Ctrl+E</kbd>).
 - Drag a layer around the canvas with the middle mouse button.
-- Photoshop-style **rotation** tool: lifts the selected pixels (any selection type) or, with nothing selected, the whole layer. Drag outside the box to rotate (Shift snaps to 15°), drag inside it to move the selected pixels. Enter or double-click applies and clears the selection; Esc or Ctrl+Z cancels.
+- Photoshop-style rotation tool: lifts the selected pixels (any selection type) or, with nothing selected, the whole layer. Drag outside the box to rotate (Shift snaps to 15°), drag inside it to move the selected pixels. Enter or double-click applies and clears the selection; Esc or Ctrl+Z cancels.
 - Resize an individual layer independently of the canvas.
 
 ### Effects & filters
 Apply any of the following to the active layer:
-- **Transform**: flip horizontal, flip vertical, rotate 90° CW/CCW
-- **Color**: brightness, contrast, saturation, hue shift, grayscale, sepia, invert, "neon" red/green/blue channel isolation
-- **Adjustments**: opacity, noise, blur, drop shadow
-- **Fill/replace**: fill layer with a color, interactive replace-color (with tolerance)
-- **Textures & paper**: folded scrap paper, fine grain paper, fine rice paper, thin lines, ruled lines, laminate, brushed metal
-- **Patterns**: sine wave, tangent, cosine, square wave, sawtooth, confetti (small/large), collage
+- Transform: flip horizontal, flip vertical, rotate 90° CW/CCW
+- Color: brightness, contrast, saturation, hue shift, grayscale, sepia, invert, "neon" red/green/blue channel isolation
+- Adjustments: opacity, noise, blur, drop shadow
+- Fill/replace: fill layer with a color, interactive replace-color (with tolerance)
+- Textures & paper: folded scrap paper, fine grain paper, fine rice paper, thin lines, ruled lines, laminate, brushed metal
+- Patterns: sine wave, tangent, cosine, square wave, sawtooth, confetti (small/large), collage
 
 ### Canvas & document management
 - Resizable canvas with a manual width/height input, percentage-based resize (10–200%), and a large library of size presets (common screen resolutions, social media formats, print sizes at 300dpi, and standard icon sizes).
@@ -109,9 +109,9 @@ Apply any of the following to the active layer:
 - The top bar shows the options of the active tool (brush type and size, wand tolerance, eraser size); one colour is used by the brush, fill, text and shapes.
 
 ### File I/O
-- **Open** a PNG/image file, replacing the current document and resizing the canvas to match (<kbd>Ctrl+O</kbd>).
-- **Import** an image as a new layer without touching canvas size or existing layers.
-- **Save/export** as PNG, JPEG, GIF, or AVIF, with an adjustable quality slider for lossy formats (<kbd>Ctrl+S</kbd>).
+- Open a PNG/image file, replacing the current document and resizing the canvas to match (<kbd>Ctrl+O</kbd>).
+- Import an image as a new layer without touching canvas size or existing layers.
+- Save/export as PNG, JPEG, GIF, or AVIF, with an adjustable quality slider for lossy formats (<kbd>Ctrl+S</kbd>).
 - Save the current selection as a separate image file.
 
 ### Undo/redo
@@ -119,7 +119,7 @@ Apply any of the following to the active layer:
 
 ### Input support
 - Mouse, touch, and pen/stylus input via the Pointer Events API.
-- Pressure-sensitive tablets (e.g. XP-Pen, Wacom, Huion) work automatically once your OS/driver reports pressure to the browser - no per-brand configuration needed. Tablet **express keys** can be mapped to any of Graphia's keyboard shortcuts through your tablet driver's own settings app.
+- Pressure-sensitive tablets (e.g. XP-Pen, Wacom, Huion) work automatically once your OS/driver reports pressure to the browser - no per-brand configuration needed. Tablet express keys can be mapped to any of Graphia's keyboard shortcuts through your tablet driver's own settings app.
 
 ## Keyboard shortcuts
 
