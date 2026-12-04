@@ -407,7 +407,7 @@
 
     <!-- TOOLS (left column) -->
     <div class="tool-column" id="dock">
-        <div class="tool-btn active" data-tool="pointer" title="Pointer (V) - click a layer to pick it, middle-drag moves a layer" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></div>
+        <div class="tool-btn active" data-tool="pointer" title="Move (V) - drag to move the layer, or the selected pixels" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></div>
         <div class="tool-sep"></div>
         <div class="tool-btn" data-tool="select" title="Rectangle select (S)" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1" stroke-dasharray="3 2.6"/></svg></div>
         <div class="tool-btn" data-tool="selectcircle" title="Ellipse select (C)" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="7.5" stroke-dasharray="3 2.6"/></svg></div>
@@ -519,7 +519,7 @@
 
     <!-- STATUS BAR -->
     <div class="status-bar">
-    <span id="statusTool">Tool: Pointer</span>
+    <span id="statusTool">Tool: Move</span>
     <span id="statusCoords">X: 0  Y: 0</span>
     <span id="statusSize">Canvas: 1200 × 700</span>
     <span id="statusLayer">Layer: -</span>
@@ -2425,6 +2425,9 @@
             layerX: l.x, layerY: l.y,
             cx: ox + piece.width / 2,
             cy: oy + piece.height / 2,
+            cx0: ox + piece.width / 2,
+            cy0: oy + piece.height / 2,
+            keepSelection: false,
             angle: 0,
             dragging: false, grabAngle: 0, angleAtGrab: 0
         };
@@ -2580,6 +2583,7 @@
         }
 
         // Grow the layer if the rotated piece reaches outside it.
+        const layerXBefore = l.x, layerYBefore = l.y;
         let nx, ny, nw, nh;
         if (t.whole) {
             nx = Math.floor(minX); ny = Math.floor(minY);
@@ -2602,6 +2606,7 @@
             l.y = ny;
         }
 
+        const layerShiftX = layerXBefore - l.x, layerShiftY = layerYBefore - l.y;
         const ctx = l.ctx;
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2612,8 +2617,15 @@
         ctx.drawImage(t.piece, t.ox - t.cx, t.oy - t.cy);
         ctx.restore();
 
-        // The pixels have moved, so the old selection no longer matches them.
-        if (!t.whole) this._clearSelection();
+        // The pixels have moved, so the old selection no longer matches them:
+        // the move tool takes it along, the rotate tool clears it.
+        if (!t.whole) {
+            if (t.keepSelection && isCardinal && quarter % 4 === 0) {
+                this._translateSelection(Math.round(t.cx - t.cx0 + shiftX), Math.round(t.cy - t.cy0 + shiftY), layerShiftX, layerShiftY);
+            } else {
+                this._clearSelection();
+            }
+        }
 
         this._refreshLayersPanel();
         this._render();
@@ -2625,6 +2637,68 @@
             x: t.cx + (px - t.cx) * cos - (py - t.cy) * sin,
             y: t.cy + (px - t.cx) * sin + (py - t.cy) * cos
         }));
+    }
+
+    // ---- Move tool -------------------------------------------------------
+    // Drag to move the active layer; with a selection, drag to move the
+    // selected pixels (the selection moves along).
+    _moveToolDown(e, x, y) {
+        this._commitTransform();
+        const l = this.activeLayer;
+        if (!l || !l.visible) return;
+        if (this._hasSelection()) {
+            if (!this._beginTransform()) return;
+            const t = this.xform;
+            t.keepSelection = true;
+            t.dragging = true;
+            t.mode = 'move';
+            t.grabX = x; t.grabY = y;
+            t.oxAtGrab = t.ox; t.oyAtGrab = t.oy;
+            t.cxAtGrab = t.cx; t.cyAtGrab = t.cy;
+        } else {
+            this.saveState();
+            this.dragLayer = l;
+            this.dragOffX = x - l.x;
+            this.dragOffY = y - l.y;
+        }
+        this.mainCanvas.setPointerCapture(e.pointerId);
+        this._render();
+    }
+
+    _moveToolUp() {
+        if (this.xform && this.xform.keepSelection) {
+            const t = this.xform;
+            if (t.ox === t.oxAtGrab && t.oy === t.oyAtGrab) {
+                this._cancelTransform();   // just a click: nothing moved
+            } else {
+                this._commitTransform();
+            }
+        }
+        this.dragLayer = null;
+    }
+
+    // Move the selection outline by (dx, dy) canvas pixels. layerShiftX/Y: how far
+    // the active layer's own coordinates moved (when it grew), for wand selections.
+    _translateSelection(dx, dy, layerShiftX = 0, layerShiftY = 0) {
+        if (this.sel) { this.sel.x += dx; this.sel.y += dy; }
+        if (this.selCircle) { this.selCircle.cx += dx; this.selCircle.cy += dy; }
+        if (this.selPoly) this.selPoly.points.forEach(p => { p.x += dx; p.y += dy; });
+        const w = this.magicWandSelection;
+        if (w && w.pixels) {
+            const lx = dx + layerShiftX, ly = dy + layerShiftY;
+            const moved = {
+                pixels: w.pixels.map(k => {
+                    const c = k.indexOf(',');
+                    return `${+k.slice(0, c) + lx},${+k.slice(c + 1) + ly}`;
+                }),
+                x: w.x + dx, y: w.y + dy,
+                width: w.width, height: w.height,
+                layerX: w.layerX + lx, layerY: w.layerY + ly,
+                bounds: w.bounds && { minX: w.bounds.minX + dx, minY: w.bounds.minY + dy, maxX: w.bounds.maxX + dx, maxY: w.bounds.maxY + dy }
+            };
+            this.magicWandSelection = moved;
+            if (this.currentSelection === w || this.currentSelection) this.currentSelection = moved;
+        }
     }
 
     // Esc: put everything back as it was.
@@ -2893,6 +2967,9 @@
         if (e.button !== 0) return;
         
         switch (this.tool) {
+        case 'pointer':
+            this._moveToolDown(e, x, y);
+        break;
         case 'brush':
             this._ensureLayerFlattened(this.activeLayer);
             cv.setPointerCapture(e.pointerId);
@@ -2978,12 +3055,12 @@
     document.getElementById('statusCoords').textContent =
     `X: ${Math.round(x)}  Y: ${Math.round(y)}`;
 
-    if (this.tool === 'rotate') {
+    if (this.tool === 'rotate' || this.tool === 'pointer') {
         if (this.xform && this.xform.dragging) {
             this._transformPointerMove(x, y);
             return;
         }
-        this._transformHoverCursor(x, y);
+        if (this.tool === 'rotate') this._transformHoverCursor(x, y);
     }
 
     if (this.dragLayer) {
@@ -3050,6 +3127,10 @@
 
         if (this.tool === 'rotate') {
             this._transformPointerUp();
+        }
+
+        if (this.tool === 'pointer') {
+            this._moveToolUp();
         }
         
         if (cv.hasPointerCapture && cv.hasPointerCapture(e.pointerId)) {
@@ -4223,7 +4304,7 @@
                 btn.classList.add('active');
                 this.tool = btn.dataset.tool;
                 const cursors = {
-                    pointer: 'default', wand: 'crosshair', brush: 'default', select: 'crosshair', selectcircle: 'crosshair', selectpoly: 'crosshair',
+                    pointer: 'move', wand: 'crosshair', brush: 'default', select: 'crosshair', selectcircle: 'crosshair', selectpoly: 'crosshair',
                     eraser: 'cell', fill: 'crosshair', text: 'text', rotate: 'grab'
                 };
                 this.mainCanvas.style.cursor = cursors[this.tool] || 'crosshair';
@@ -4434,7 +4515,7 @@
     _updateStatus() {
         const l = this.activeLayer;
     document.getElementById('statusLayer').textContent = l ? `Layer: ${l.name}` : 'Layer: -';
-    document.getElementById('statusRotate').textContent = this.xform
+    document.getElementById('statusRotate').textContent = (this.xform && !this.xform.keepSelection)
     ? `Rotation: ${this._transformDegrees()}°  (${this.xform.canMove ? 'drag inside to move, outside to rotate · ' : ''}Enter = apply, Esc = cancel)`
     : '';
 
@@ -4517,8 +4598,10 @@
         // Restore state
         this.layers = state.layers;
         this.activeIdx = state.activeIdx;
-        this.tool = state.tool;
-        this.color = state.color;
+        // Undo only changes the image: the colour and tool you have picked stay
+        // as they are (restoring them left the colour box and toolbar showing
+        // something else than what was used).
+        this.color = document.getElementById('colorPicker').value || this.color;
         this.zoomLevel = state.zoomLevel;
 
         // Rotation only stays live while the rotate tool is in use.
