@@ -389,14 +389,20 @@
     
     #add-tab:hover { background: #3d3d3d; }
 
+    /* Preview: position and width are set by _positionThumbnail(), so it
+       always sits left of the layers panel, below the canvas-size bar,
+       and scales with the browser window (at most 600px wide). */
     #thumbnail-box {
       display:block;
       z-index:9999;
       border:0px solid #ff0;
       position:absolute;
-      right: 231px;
-      top: 136px;
       max-width:600px;
+    }
+    #thumbnail-canvas {
+      display:block;
+      width:100%;
+      height:auto;
     }
 
     
@@ -1126,6 +1132,45 @@
         this._bindTabs();
         this._newDocument('Untitled-1');
         this._render();
+        this._bindThumbnailLayout();
+    }
+
+    // Keep the preview next to the layers panel whenever the layout changes.
+    _bindThumbnailLayout() {
+        const update = () => this._positionThumbnail();
+        window.addEventListener('resize', update);
+        if (window.ResizeObserver) {
+            const ro = new ResizeObserver(update);
+            ['.layers-panel', '.workarea-bar'].forEach(sel => {
+                const el = document.querySelector(sel);
+                if (el) ro.observe(el);
+            });
+        }
+        update();
+    }
+
+    _positionThumbnail() {
+        const box   = document.getElementById('thumbnail-box');
+        const panel = document.querySelector('.layers-panel');
+        const bar   = document.querySelector('.workarea-bar');
+        if (!box || !panel || !bar) return;
+        const p = panel.getBoundingClientRect();
+        const b = bar.getBoundingClientRect();
+        const gap = 12;
+
+        // About a third of the room left of the layers panel, 160-600px wide,
+        // and never taller than 45% of the window.
+        const room  = Math.max(0, p.left - gap * 2);
+        const ratio = (this.thumbCanvas.height / this.thumbCanvas.width) || 0.5;
+        let w = Math.min(600, Math.max(160, room * 0.35));
+        w = Math.min(w, (window.innerHeight * 0.45) / ratio);
+        w = Math.round(w);
+
+        box.style.width = w + 'px';
+        box.style.height = 'auto';
+        box.style.right = 'auto';
+        box.style.left = Math.round(p.left - gap - w + window.scrollX) + 'px';
+        box.style.top  = Math.round(b.bottom + gap + window.scrollY) + 'px';
     }
 
     /* ---------------- DOCUMENT / TAB MANAGEMENT ---------------- */
@@ -1256,6 +1301,7 @@
         document.getElementById('thumbnail-box').style.width = thumbWidth / 5;
         document.getElementById('thumbnail-canvas').style.width = thumbWidth / 5;
         document.getElementById('thumbnail-canvas').style.height = (thumbHeight / 5) - 5;
+        this._positionThumbnail();
     }
 
     _refreshTabsUI() {
@@ -2033,6 +2079,7 @@
         }
     
         document.getElementById('statusSize').textContent = `Canvas: ${cw} × ${ch}`;
+        this._positionThumbnail();
 
         document.getElementById('thumbnail-box').style.height =thumbWidth /5; 
         document.getElementById('thumbnail-box').style.width = thumbWidth /5; 
