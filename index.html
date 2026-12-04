@@ -1367,6 +1367,9 @@
 
         this._smoothPoints = [{ ...this.lastPos }];
 
+        // Keep the stroke inside the selection, if there is one.
+        if (layer) this._beginSelectionClip(layer);
+
         this._firstPressureSample = true;
         this._smoothedPressure = 0.5;
 
@@ -1510,6 +1513,7 @@
     }
     
     stopDrawing() {
+        this._endSelectionClip();
         this.saveState();
         this.isDrawing = false;
         this._strokeSnapshot = null;
@@ -2222,6 +2226,89 @@
             return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
         }
 
+        // Clip path for the selection in a layer's own coordinates, for use with
+        // ctx.clip(). Returns null when there is no selection.
+        _selectionClipPath(l) {
+            if (!l || !this._hasSelection()) return null;
+            const path = new Path2D();
+            if (this._hasShapeSelection()) {
+                const world = new Path2D();
+                this._selectionPath(world);
+                path.addPath(world, new DOMMatrix().translate(-l.x, -l.y));
+            } else {
+                // Magic wand: pixels are already in layer coordinates; add one rect per horizontal run.
+                const w = this.magicWandSelection;
+                const bw = w.width + 1, bh = w.height + 1;
+                const grid = new Uint8Array(bw * bh);
+                for (const key of w.pixels) {
+                    const comma = key.indexOf(',');
+                    const gx = +key.slice(0, comma) - w.layerX, gy = +key.slice(comma + 1) - w.layerY;
+                    if (gx >= 0 && gy >= 0 && gx < bw && gy < bh) grid[gy * bw + gx] = 1;
+                }
+                for (let gy = 0; gy < bh; gy++) {
+                    let gx = 0;
+                    while (gx < bw) {
+                        if (!grid[gy * bw + gx]) { gx++; continue; }
+                        const start = gx;
+                        while (gx < bw && grid[gy * bw + gx]) gx++;
+                        path.rect(w.layerX + start, w.layerY + gy, gx - start, 1);
+                    }
+                }
+            }
+            if (this.selInverted) {
+                // Whole canvas minus the shape
+                path.rect(-l.x, -l.y, this.mainCanvas.width, this.mainCanvas.height);
+                return { path, rule: 'evenodd' };
+            }
+            return { path, rule: 'nonzero' };
+        }
+
+        // Start clipping a layer's drawing to the selection (brush strokes, eraser).
+        _beginSelectionClip(l) {
+            this._endSelectionClip();
+            const clip = this._selectionClipPath(l);
+            if (!clip) return;
+            l.ctx.save();
+            l.ctx.clip(clip.path, clip.rule);
+            this._clippedCtx = l.ctx;
+        }
+
+        _endSelectionClip() {
+            if (this._clippedCtx) {
+                this._clippedCtx.restore();
+                this._clippedCtx = null;
+            }
+        }
+
+        // Keep an operation's result only inside the selection: outside it, the layer
+        // goes back to `before` (a copy of the layer canvas taken before the operation).
+        _restrictToSelection(l, before) {
+            const mask = this._selectionMask();
+            if (!mask || !before) return;
+            // Operations that resize the layer can't be masked pixel-for-pixel.
+            if (before.width !== l.canvas.width || before.height !== l.canvas.height) return;
+            const after = document.createElement('canvas');
+            after.width = l.canvas.width;
+            after.height = l.canvas.height;
+            const ac = after.getContext('2d');
+            ac.drawImage(l.canvas, 0, 0);
+            ac.globalCompositeOperation = 'destination-in';
+            ac.drawImage(mask, -l.x, -l.y);
+
+            const ctx = l.ctx;
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.filter = 'none';
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = 'copy';
+            ctx.drawImage(before, 0, 0);
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.drawImage(mask, -l.x, -l.y);
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.drawImage(after, 0, 0);
+            ctx.restore();
+        }
+
         _invertSelection() {
             if (!this._hasSelection()) return;
             this.selInverted = !this.selInverted;
@@ -2524,6 +2611,7 @@
 
     // Called whenever the active tool changes.
     _onToolChanged() {
+        this._endSelectionClip();
         // Bake any layer rotation into its pixels once the rotate tool is put down,
         // so every other tool (effects, selections, text, wand...) works on the
         // rotated result instead of the unrotated original.
@@ -2853,6 +2941,7 @@
 
         case 'eraser':
              this._ensureLayerFlattened(this.activeLayer);
+             this._eraserClip = this._selectionClipPath(this.activeLayer);
              this.eraserDrawing = true;
              this._erase(e);
         break;
@@ -3016,12 +3105,18 @@
             s  = document.getElementById('brushsize').value || this.eraserSize;
         }
 
+        // Only erase inside the selection, if there is one.
+        const clip = this._eraserClip;
+        l.ctx.save();
+        if (clip) l.ctx.clip(clip.path, clip.rule);
         l.ctx.clearRect(px - s/2, py - s/2, s, s);
+        l.ctx.restore();
         this._render();
     }
 
     _stopErasing() {
         this.eraserDrawing = false;
+        this._eraserClip = null;
         this._erase();
     }
 
@@ -3129,6 +3224,20 @@
 
         this.saveState();
         const layer = this.activeLayer;
+
+        // With an active selection, effects only change the selected area.
+        // Flips/rotations move the whole layer and collage builds new layers,
+        // so those stay whole-layer; fill already handles selections itself.
+        const wholeLayerEffects = ['fliph', 'flipv', 'flip90cw', 'flip90ccw', 'filllayer', 'collage'];
+        let before = null;
+        if (layer && this._hasSelection() && !wholeLayerEffects.includes(effect)) {
+            this._ensureLayerFlattened(layer);
+            before = document.createElement('canvas');
+            before.width = layer.canvas.width;
+            before.height = layer.canvas.height;
+            before.getContext('2d').drawImage(layer.canvas, 0, 0);
+        }
+
         switch(effect) {
             case 'fliph':
             this._flipHorizontal(layer);
@@ -3254,6 +3363,8 @@
             this._waves(layer, 'sawtooth2', 25, 0.03);
             break;
         }
+
+        if (before) this._restrictToSelection(layer, before);
         
         this._render();
     }
