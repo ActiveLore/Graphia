@@ -4564,8 +4564,17 @@
             l.ctx.filter = `sepia(50%)`;
             break;
         }
-        l.ctx.drawImage(l.canvas, 0, 0);
-        //l.ctx.filter = 'none'; // Reset filter
+        // Replace the pixels with the filtered version. Drawing the filtered copy
+        // over the original left the original showing through (so "Opacity" did
+        // nothing on an opaque image).
+        const src = document.createElement('canvas');
+        src.width = l.canvas.width;
+        src.height = l.canvas.height;
+        src.getContext('2d').drawImage(l.canvas, 0, 0);
+        l.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        l.ctx.globalAlpha = 1;
+        l.ctx.globalCompositeOperation = 'copy';
+        l.ctx.drawImage(src, 0, 0);
         l.ctx.restore();
     }
 
