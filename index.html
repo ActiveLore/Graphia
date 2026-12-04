@@ -3,9 +3,57 @@
     <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Graphia</title>
+    <title>Graphia - free online photo editor in your browser</title>
+    <meta name="description" content="Graphia is a free photo editor that runs in your browser: layers, brushes, selections, magic wand, rotate, effects and filters. No install, no account; your images never leave your computer.">
+    <link rel="canonical" href="https://graphia.activelore.com/">
+    <meta name="robots" content="index, follow">
+    <meta name="author" content="ActiveLore">
+    <meta name="theme-color" content="#2b2b2b">
+    <meta name="color-scheme" content="dark light">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232b2b2b'/%3E%3Cpath d='M22.5 6.5a3 3 0 0 1 4.2 4.2L15 22.4l-4.2-4.2z' fill='%232f8cff'/%3E%3Cpath d='M10.2 19.2c-3 0-5.2 2.3-5.2 5.2 0 1.4-.8 2.4-2 2.6 1.8 1.6 4.4 2 6.6 1.4 3-.9 4.6-3.3 4.6-5.9z' fill='%23f1c40f'/%3E%3C/svg%3E">
+
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Graphia">
+    <meta property="og:title" content="Graphia - free online photo editor in your browser">
+    <meta property="og:description" content="Graphia is a free photo editor that runs in your browser: layers, brushes, selections, magic wand, rotate, effects and filters. No install, no account; your images never leave your computer.">
+    <meta property="og:url" content="https://graphia.activelore.com/">
+    <meta property="og:image" content="https://graphia.activelore.com/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="The Graphia photo editor with layers, tools and a preview panel">
+    <meta name="twitter:card" content="summary_large_image">
+
+    <!-- Structured data: tells search engines this page is a free web app -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Graphia",
+        "url": "https://graphia.activelore.com/",
+        "description": "Graphia is a free photo editor that runs in your browser: layers, brushes, selections, magic wand, rotate, effects and filters. No install, no account; your images never leave your computer.",
+        "applicationCategory": "MultimediaApplication",
+        "applicationSubCategory": "Photo editor",
+        "operatingSystem": "Any (runs in a web browser)",
+        "browserRequirements": "Requires JavaScript and a modern web browser",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "image": "https://graphia.activelore.com/og-image.png",
+        "screenshot": "https://graphia.activelore.com/og-image.png",
+        "author": { "@type": "Organization", "name": "ActiveLore", "url": "https://activelore.com" },
+        "codeRepository": "https://github.com/activelore/Graphia",
+        "featureList": [
+            "Layers with opacity, visibility and drag to reorder",
+            "Brushes with drawing tablet pressure support",
+            "Rectangle, ellipse, polygon and magic wand selections",
+            "Rotate and move selections",
+            "Effects and filters: blur, hue, sepia, noise, waves, paper textures and more",
+            "Open and save PNG, JPEG, WebP, GIF and AVIF",
+            "Multiple documents in tabs"
+        ]
+    }
+    </script>
     <style>
-    /* ---- Theme ------------------------------------------------------------
+    /* Theme 
        All colours come from these variables. "Contrast" in the View options
        switches to the light theme (body.light). */
     :root {
@@ -38,7 +86,7 @@
     body { background: var(--chrome); color: var(--text); overflow: hidden; user-select: none; font-size: 13px; }
     .editor-container { display: flex; flex-direction: column; height: 100vh; }
 
-    /* ---- Shared controls ---- */
+    /* Shared controls */
     .tb-btn, .tb-field, .toolbar select, .workarea-bar select, .workarea-bar input[type=text] {
         height: 28px; padding: 0 10px;
         background: var(--chrome-2); color: var(--text);
@@ -54,7 +102,7 @@
     select { cursor: pointer; }
     svg.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: block; }
 
-    /* ---- Top bar ---- */
+    /* Top bar */
     .toolbar {
         background: var(--chrome);
         border-bottom: 1px solid var(--border);
@@ -63,7 +111,11 @@
         gap: 6px 8px;
         flex-shrink: 0;
     }
-    .logo { font-size: 13px; letter-spacing: 0.35em; color: var(--text); white-space: nowrap; margin-right: 6px; flex-shrink: 0; }
+    .noscript { max-width: 640px; margin: 40px auto; padding: 0 20px; line-height: 1.6; color: var(--text); }
+    .noscript h2 { margin-bottom: 12px; }
+    .noscript p { margin-bottom: 12px; }
+    .noscript a { color: var(--accent); }
+    .logo { font-weight: normal; font-size: 13px; letter-spacing: 0.35em; color: var(--text); white-space: nowrap; margin-right: 6px; flex-shrink: 0; }
     .tb-group { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .toolbar-sep { width: 1px; height: 22px; background: var(--chrome-3); margin: 0 2px; }
     .color-swatch {
@@ -74,7 +126,7 @@
     .color-swatch::-webkit-color-swatch { border: none; border-radius: 2px; }
     .color-swatch::-moz-color-swatch { border: none; border-radius: 2px; }
 
-    /* ---- Tool column (left) ---- */
+    /* Tool column (left) */
     .middle-row { display: flex; flex: 1; overflow: hidden; }
     .tool-column {
         display: flex; flex-direction: column; gap: 2px;
@@ -92,7 +144,7 @@
     body.light .tool-btn.active { color: #000; }
     .tool-sep { height: 1px; background: var(--chrome-3); margin: 4px 3px; }
 
-    /* ---- Work area ---- */
+    /* Work area */
     .workarea-column { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow: hidden; }
     .workarea-bar {
         background: var(--chrome); padding: 5px 10px;
@@ -124,7 +176,7 @@
     #selContextMenu .ctx-item { padding: 6px 14px; cursor: pointer; color: var(--text); white-space: nowrap; }
     #selContextMenu .ctx-item:hover { background: var(--accent); color: #fff; }
 
-    /* ---- Right panel: preview + layers ---- */
+    /* Right panel: preview + layers */
     .layers-panel {
         width: 240px; flex-shrink: 0;
         background: var(--chrome);
@@ -190,7 +242,7 @@
     .layers-panel-footer button:hover { background: var(--chrome-3); }
     .layers-panel-footer button svg.ic { width: 15px; height: 15px; }
 
-    /* ---- Document tabs ---- */
+    /* Document tabs */
     .tab-bar {
         display: flex; align-items: stretch;
         background: var(--chrome); border-bottom: 1px solid var(--border);
@@ -218,7 +270,7 @@
     }
     #add-tab:hover { background: var(--chrome-3); }
 
-    /* ---- Dialogs ---- */
+    /* Dialogs */
     .modal-overlay {
         display: none; position: fixed; inset: 0;
         background: rgba(0,0,0,0.35); z-index: 999;
@@ -251,7 +303,7 @@
     }
     small { color: var(--text-dim); }
 
-    /* ---- Status bar ---- */
+    /* Status bar */
     .status-bar {
         background: var(--chrome); border-top: 1px solid var(--border);
         padding: 3px 12px; font-size: 11px; color: var(--text-dim);
@@ -264,11 +316,22 @@
     <div id="selContextMenu">
         <div class="ctx-item" id="selMenuInverse">Select inverse</div>
     </div>
+    <noscript>
+        <div class="noscript">
+            <h2>Graphia - free online photo editor</h2>
+            <p>Graphia is a photo editor that runs in your web browser. Edit and create images with layers,
+            brushes (with drawing tablet support), rectangle, ellipse, polygon and magic wand selections,
+            rotate and move tools, text, shapes, and many effects and filters. Open and save PNG, JPEG,
+            WebP, GIF and AVIF images. Nothing is uploaded: your images stay on your own computer.</p>
+            <p>Graphia needs JavaScript. Please enable it to use the editor.
+            The source code is on <a href="https://github.com/activelore/Graphia">GitHub</a>.</p>
+        </div>
+    </noscript>
     <div class="editor-container">
 
     <!-- TOP BAR: file, colour, options for the current tool, zoom, layer actions -->
-    <div class="toolbar">
-        <div class="logo">GRAPHIA</div>
+    <header class="toolbar">
+        <h1 class="logo" title="Graphia - free online photo editor">GRAPHIA</h1>
         <div class="tb-group">
             <button class="tb-btn" id="btnOpen" title="Open image (Ctrl+O)">Open</button>
             <button class="tb-btn" id="btnImport" title="Import image as a new layer (keeps the canvas size)">Import</button>
@@ -394,7 +457,7 @@
                 <option value="">Shapes…</option>
             </select>
         </div>
-    </div>
+    </header>
 
     <!-- DOCUMENT TABS -->
     <div class="tab-bar" id="tab-bar">
@@ -406,7 +469,7 @@
     <div class="middle-row">
 
     <!-- TOOLS (left column) -->
-    <div class="tool-column" id="dock">
+    <nav class="tool-column" id="dock" aria-label="Tools">
         <div class="tool-btn active" data-tool="pointer" title="Move (V) - drag to move the layer, or the selected pixels" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></div>
         <div class="tool-sep"></div>
         <div class="tool-btn" data-tool="select" title="Rectangle select (S)" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1" stroke-dasharray="3 2.6"/></svg></div>
@@ -420,10 +483,10 @@
         <div class="tool-btn" data-tool="text" title="Text (T)" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V4.5h14V7M12 4.5v15M9 19.5h6"/></svg></div>
         <div class="tool-sep"></div>
         <div class="tool-btn" data-tool="rotate" title="Rotate (R) - drag outside the box to rotate, inside to move" role="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20.5 3.5v5h-5"/></svg></div>
-    </div>
+    </nav>
 
     <!-- WORK AREA -->
-    <div class="workarea-column">
+    <main class="workarea-column">
 
     <div class="workarea-bar">
         <span class="tb-label">Canvas</span>
@@ -495,13 +558,13 @@
     </div>
     <div class="canvas-scroll" id="canvasScroll">
         <div class="canvas-wrapper" id="canvasWrapper">
-            <canvas id="main-canvas" width="1200" height="700"></canvas>
+            <canvas id="main-canvas" width="1200" height="700" role="img" aria-label="Image canvas"></canvas>
         </div>
     </div>
-    </div>
+    </main>
 
     <!-- RIGHT PANEL: preview + layers -->
-    <div class="layers-panel">
+    <aside class="layers-panel" aria-label="Preview and layers">
         <div id="thumbnail-box">
             <div class="panel-header">Preview</div>
             <div class="thumb-wrap"><canvas id="thumbnail-canvas"></canvas></div>
@@ -513,19 +576,19 @@
             <button id="btnDupLayer" title="Duplicate the active layer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></svg>Copy</button>
             <button id="btnDelLayer" title="Delete the active layer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5l1 13a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-13M10 11v6M14 11v6"/></svg>Delete</button>
         </div>
-    </div>
+    </aside>
 
     </div>
 
     <!-- STATUS BAR -->
-    <div class="status-bar">
+    <footer class="status-bar">
     <span id="statusTool">Tool: Move</span>
     <span id="statusCoords">X: 0  Y: 0</span>
     <span id="statusSize">Canvas: 1200 × 700</span>
     <span id="statusLayer">Layer: -</span>
     <span id="statusRotate"></span>
     <span id="statusZoom">Zoom: 100%</span>
-    </div>
+    </footer>
 
     </div>
 
@@ -540,7 +603,7 @@
     <label>Or select a system font...</label>
     <div style="display:flex; gap:6px; margin-bottom:4px;">
     <select id="fontFaces" style="flex:1; margin-bottom:0;">
-        <option value="">------ Sans-serif font ------</option>
+        <option value="">--Sans-serif font ------</option>
         <option value="Arial">Arial</option>
         <option value="Calibri">Calibri</option>
         <option value="Candara">Candara</option>
@@ -554,7 +617,7 @@
         <option value="Tahoma">Tahoma</option>
         <option value="Trebuchet MS">Trebuchet MS</option>
         <option value="Verdana">Verdana</option>
-        <option value="">------ Serif font ------</option>
+        <option value="">--Serif font ------</option>
         <option value="Cambria">Cambria</option>
         <option value="Georgia">Georgia</option>
         <option value="Goudy Old Style">Goudy Old Style</option>
@@ -563,12 +626,12 @@
         <option value="Baskerville">Baskerville</option>
         <option value="Bookman Old Style">Bookman Old Style</option>
         <option value="MS Serif">MS Serif</option>
-        <option value="">------ Monospace font ------</option>
+        <option value="">--Monospace font ------</option>
         <option value="Consolas">Consolas</option>
         <option value="Courier New">Courier New</option>
         <option value="Lucida Console">Lucida Console</option>
         <option value="Lucida Sans Typewriter">Lucida Sans Typewriter</option>
-        <option value="">------- Decorative font ------</option>
+        <option value="">---Decorative font ------</option>
         <option value="Comic Sans MS">Comic Sans MS</option>
         <option value="Impact">Impact</option>
         <option value="Lucida Sans Unicode">Lucida Sans Unicode</option>
@@ -684,6 +747,7 @@
             <button id="saveImageSelection" style="margin-top: 50px;" class="btn-ok">Save image</button>
             <small>NOTE: Firefox might not support non-png images</small>
         </div>
+    </div>
     </div>
 
     <script>
@@ -946,7 +1010,7 @@
         this._showToolOptions();
     }
 
-    /* ---------------- DOCUMENT / TAB MANAGEMENT ---------------- */
+    /* ------------DOCUMENT / TAB MANAGEMENT ------------*/
 
     _bindTabs() {
         document.getElementById('add-tab').addEventListener('click', () => {
@@ -1131,7 +1195,7 @@
         });
     }
 
-    /* -------------------------------------------------------------- */
+    /* ----------------------------------------------------------*/
 
     handleMagicWandClick(x, y) {
         this.currentSelection = this.magicWand.select(x, y);
@@ -1861,6 +1925,8 @@
         }
     
         document.getElementById('statusSize').textContent = `Canvas: ${cw} × ${ch}`;
+        document.getElementById('inputW').value = this.mainCanvas.width;
+        document.getElementById('inputH').value = this.mainCanvas.height;
 
         this._refreshLayersPanel();
         this._render();
@@ -1965,7 +2031,7 @@
             return { x: Math.min(x1,x2), y: Math.min(y1,y2), w: Math.abs(x2-x1), h: Math.abs(y2-y1) };
         }
         
-        // ---- Selection helpers -------------------------------------------
+        // Selection helpers -------------------------------------------
         // Every selection type (rectangle, ellipse, polygon, magic wand, and
         // their inverse) is turned into one canvas-sized alpha mask, so copy,
         // cut and fill work the same way for all of them.
@@ -2361,7 +2427,7 @@
             
         }
        
-    // ---- Rotate tool (Photoshop-style) ---------------------------------
+    // Rotate tool (Photoshop-style) ---------------------------------
     // Pressing on the canvas with the rotate tool lifts the selected pixels
     // (or the whole active layer when nothing is selected) into a floating
     // piece. Dragging outside its box rotates it around its centre (Shift snaps
@@ -2639,7 +2705,7 @@
         }));
     }
 
-    // ---- Move tool -------------------------------------------------------
+    // Move tool -------------------------------------------------------
     // Drag to move the active layer; with a selection, drag to move the
     // selected pixels (the selection moves along).
     _moveToolDown(e, x, y) {

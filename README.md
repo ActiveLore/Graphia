@@ -2,7 +2,7 @@
 
 <img src="Screenshot.png" />
 
-[![Try it live](https://img.shields.io/badge/Try%20it-Live-brightgreen)](https://activelore.github.io/Graphia/)
+[![Try it live](https://img.shields.io/badge/Try%20it-Live-brightgreen)](https://graphia.activelore.com/)
 
 A minimalist graphic photo editor to edit and create images, with drawing tablet support. 4000+ lines of JavaScript code, makes it very portable. Has the most used functions, for simplicity:
 
