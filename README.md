@@ -59,6 +59,7 @@ A browser-based layered image editor built with plain HTML5 Canvas and JavaScrip
 - Spray and Rand particle brushes for textured, scattered marks.
 - Brush presets: Soft round, Airbrush, Chalk, Charcoal, Bristle, Splatter, Leaves, Stars and Grass.
 - Abstract brushes: Old film, Film grain, Sand, Dust & specks, Scratches, Crosshatch, Halftone dots, Bubbles, Glitch, Confetti, Squiggles and Cells. Presets and abstract brushes are drawn at the size you paint with, so they stay sharp even at 2000px.
+- Art brushes: Paint burst, Red dapple, Red streak and Blue blots, real paint stamps, made with painted foil pressed onto paper and scanned. They paint in their own colours; untick Image colours to paint them in the chosen colour. The images live in `art-brushes.js`, next to `index.html`.
 - Custom brushes made from an image: Load brush turns an image file into a brush, and Brush from selection turns the selected part of the active layer into one. A PNG with transparency uses its transparency as the brush shape; a fully opaque image uses its darkness (black paints, white does not). The brush paints in the chosen colour, or tick Image colours to stamp the image with its own colours. Custom brushes are kept in the browser, so they are still there next time; Remove brush deletes one.
 - Adjustable brush size (1-2000px) and color for every brush type; [ and ] make the brush smaller or bigger.
 - Brush opacity (1-100%, or keys 1-9 and 0 for 10-90% and 100%). A stroke is painted as one piece, so where it crosses itself it does not get darker.

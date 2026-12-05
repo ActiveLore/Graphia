@@ -368,6 +368,7 @@
                 </optgroup>
                 <optgroup label="Presets" id="presetBrushGroup"></optgroup>
                 <optgroup label="Abstract" id="abstractBrushGroup"></optgroup>
+                <optgroup label="Art" id="artBrushGroup" hidden></optgroup>
                 <optgroup label="Custom" id="customBrushGroup" hidden></optgroup>
             </select>
             <select name="brushsize" title="Brush size" id="brushsize">
@@ -1557,9 +1558,15 @@
         }
 
         this._loadCustomBrushes();
+        this._loadArtBrushes();
 
         const typeSel = document.getElementById('brushtype');
-        typeSel.addEventListener('change', () => this._updateBrushControls());
+        typeSel.addEventListener('change', () => {
+            // art brushes start out in their own colours; untick to paint them in the chosen colour
+            const tip = this._brushTip(typeSel.value);
+            if (tip && tip.art) document.getElementById('brushImageColours').checked = true;
+            this._updateBrushControls();
+        });
         document.getElementById('brushopacity').addEventListener('input', e => this._setBrushOpacity(e.target.value));
         document.getElementById('btnBrushLoad').addEventListener('click', () => {
             const f = document.getElementById('brushFile');
@@ -1610,11 +1617,11 @@
         return this.brushTips ? this.brushTips.get(type) || null : null;
     }
 
-    // Show "Image colours" and "Remove brush" only for custom brushes.
+    // Show "Image colours" for custom and art brushes, "Remove brush" only for custom ones.
     _updateBrushControls() {
         const tip = this._brushTip(document.getElementById('brushtype').value);
         const custom = !!(tip && tip.custom);
-        document.getElementById('brushImageColoursWrap').hidden = !custom;
+        document.getElementById('brushImageColoursWrap').hidden = !(custom || (tip && tip.art));
         document.getElementById('btnBrushDelete').hidden = !custom;
         document.getElementById('customBrushGroup').hidden =
             ![...this.brushTips.values()].some(t => t.custom);
@@ -1973,6 +1980,43 @@
         }
     }
 
+    // Art brushes: painted-foil stamps scanned from paper, kept in art-brushes.js as data
+    // URLs (data URLs keep the canvas exportable, even when index.html is opened
+    // from disk). The file is loaded after start-up; without it there is no Art group.
+    _loadArtBrushes() {
+        const script = document.createElement('script');
+        script.src = 'art-brushes.js';
+        script.async = true;
+        script.onload = () => {
+            const list = Array.isArray(window.GRAPHIA_ART_BRUSHES) ? window.GRAPHIA_ART_BRUSHES : [];
+            const loads = list.map(b => new Promise(resolve => {
+                const img = new Image();
+                img.onload = () => resolve({ b, img });
+                img.onerror = () => resolve(null);
+                img.src = b.src;
+            }));
+            // add them in the listed order, whichever image finishes decoding first
+            Promise.all(loads).then(results => {
+                const group = document.getElementById('artBrushGroup');
+                for (const r of results) {
+                    if (!r) continue;
+                    const tip = this._makeTip(r.img, String(r.b.name));
+                    if (!tip) continue;
+                    Object.assign(tip, {
+                        id: 'art:' + r.b.id, custom: false, art: true,
+                        spacing: 0.45, rotate: 'random', scatter: 0.15, sizeJitter: 0.2,
+                    });
+                    this.brushTips.set(tip.id, tip);
+                    group.appendChild(new Option(tip.name, tip.id));
+                }
+                group.hidden = !group.children.length;
+                delete window.GRAPHIA_ART_BRUSHES;   // the tips hold the images now
+            });
+        };
+        script.onerror = () => script.remove();
+        document.head.appendChild(script);
+    }
+
     // The tip's shape for a brush of `size` pixels. Presets are drawn at the next
     // power of two (128 ... 2048), so a big brush is never a blown-up small one.
     _tipMask(tip, size) {
@@ -2018,7 +2062,7 @@
     // `_stampCarry` keeps the distance walked since the last dab, so the dabs are
     // evenly spaced across pointer events; null means "dab right at `from`".
     _stampLine(ctx, tip, from, to, size, color) {
-        const useImage = tip.custom && document.getElementById('brushImageColours').checked;
+        const useImage = (tip.custom || tip.art) && document.getElementById('brushImageColours').checked;
         // the resolution follows the chosen brush size, not the pen pressure, so it
         // does not switch mid-stroke
         const base = parseInt(document.getElementById('brushsize').value, 10) || size;
