@@ -641,7 +641,7 @@
     <input type="text" id="textInput" placeholder="Enter your text…">
     <label>Font</label>
     <input type="text" id="fontFace" value="" placeholder="">
-    <label>Or select a system font...</label>
+    <label>Or pick a font...</label>
     <div style="display:flex; gap:6px; margin-bottom:4px;">
     <select id="fontFaces" style="flex:1; margin-bottom:0;">
         <option value="">--Sans-serif font ------</option>
@@ -1559,6 +1559,7 @@
 
         this._loadCustomBrushes();
         this._loadArtBrushes();
+        this._loadBundledFontList();
 
         const typeSel = document.getElementById('brushtype');
         typeSel.addEventListener('change', () => {
@@ -1978,6 +1979,63 @@
             img.onload = () => this._addCustomBrush(img, String(b.name || 'Brush'), String(b.id), false);
             img.src = b.src;
         }
+    }
+
+    // Bundled fonts: free Google Fonts shipped with Graphia in fonts/ (no request to Google).
+    // fonts/fonts.js lists them; each font's data is a small .js file, fetched only when the
+    // font is first used (a .js file also loads when index.html is opened from disk,
+    // where Chrome refuses plain font files).
+    _loadBundledFontList() {
+        this.bundledFonts = new Map();
+        this.bundledFontLoads = new Map();
+        const script = document.createElement('script');
+        script.src = 'fonts/fonts.js';
+        script.async = true;
+        script.onload = () => {
+            const list = Array.isArray(window.GRAPHIA_FONTS) ? window.GRAPHIA_FONTS : [];
+            const selectEl = document.getElementById('fontFaces');
+            const groups = new Map();
+            for (const f of list) {
+                this.bundledFonts.set(f.name, f);
+                if (!groups.has(f.category)) {
+                    const g = document.createElement('optgroup');
+                    g.label = `Graphia fonts: ${f.category}`;
+                    g.dataset.bundled = '1';
+                    groups.set(f.category, g);
+                }
+                groups.get(f.category).appendChild(new Option(f.name, f.name));
+            }
+            // after a detected-fonts group if there is one, otherwise at the top
+            const detected = selectEl.querySelector('optgroup[data-detected="1"]');
+            const before = detected ? detected.nextSibling : selectEl.firstChild;
+            for (const g of groups.values()) selectEl.insertBefore(g, before);
+        };
+        document.head.appendChild(script);
+    }
+
+    // Resolves once a bundled font can be drawn on a canvas; resolves at once for other fonts.
+    _loadBundledFont(name) {
+        const f = this.bundledFonts && this.bundledFonts.get(name);
+        if (!f) return Promise.resolve();
+        if (this.bundledFontLoads.has(name)) return this.bundledFontLoads.get(name);
+        const p = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'fonts/' + f.file;
+            script.async = true;
+            script.onload = () => {
+                const b64 = window.GRAPHIA_FONT_DATA && window.GRAPHIA_FONT_DATA[name];
+                if (!b64) { reject(new Error('font data missing')); return; }
+                const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+                delete window.GRAPHIA_FONT_DATA[name];
+                const face = new FontFace(name, bytes.buffer);
+                face.load().then(loaded => { document.fonts.add(loaded); resolve(); }, reject);
+            };
+            script.onerror = () => reject(new Error('could not load fonts/' + f.file));
+            document.head.appendChild(script);
+        });
+        p.catch(() => this.bundledFontLoads.delete(name)); // allow a retry later
+        this.bundledFontLoads.set(name, p);
+        return p;
     }
 
     // Art brushes: painted-foil stamps scanned from paper, kept in art-brushes.js as data
@@ -5043,48 +5101,64 @@
             l.ctx.restore();
         }
         
-        _insertText() {
-            
-            this.saveState();
-            
+        async _insertText() {
             const text = document.getElementById('textInput').value.trim();
-            
+
             let fontface = document.getElementById('fontFace').value || 'Arial';
-            let fontfaces = document.getElementById('fontFaces').value;
-            
+            const fontfaces = document.getElementById('fontFaces').value;
+
             const serif = document.getElementById('serif').value || 'sans-serif';
             const size = parseInt(document.getElementById('fontSizeInput').value) || 24;
-            
-        if(fontfaces != "") { fontface = fontfaces; }
-        
-    if (!text || !this.textPending) { this._closeTextModal(); return; }
 
-    const {x, y} = this.textPending;
-    this.textPending = null;
+            if (fontfaces != "") { fontface = fontfaces; }
 
-    const tmp = document.createElement('canvas').getContext('2d');
-    tmp.font = `${size}px ${fontface}, ${serif}`; // Chrome likes explicit bold/regular
-    const metrics = tmp.measureText(text);
-    const tw = Math.ceil(metrics.width) * 12; // generous padding
-    const th = size + 24; // extra headroom
-    
-    const nl = this._addLayer(`Text: "${text.slice(0,12)}"`);
-    nl.canvas.width  = tw;
-    nl.canvas.height = th;
-    nl.ctx = nl.canvas.getContext('2d');
+            if (!text || !this.textPending) { this._closeTextModal(); return; }
 
-    nl.ctx.font         = `${size}px ${fontface}, ${serif}`;
-    nl.ctx.fillStyle    = this.color;
-    nl.ctx.textBaseline = 'middle';
-    nl.ctx.textAlign    = 'left';
-    nl.ctx.fillText(text, tw/2, th/2);
+            const {x, y} = this.textPending;
+            this.textPending = null; // also stops a second Enter from inserting twice
+            const color = this.color;
 
-    nl.x = x - tw/2;
-    nl.y = y - th/2;
+            // a bundled font has to be loaded before the canvas can draw with it
+            try {
+                await this._loadBundledFont(fontface);
+            } catch (err) {
+                const statusEl = document.getElementById('fontDetectStatus');
+                statusEl.style.color = '#e88';
+                statusEl.textContent = `Could not load ${fontface}; using ${serif}.`;
+            }
 
-    this._closeTextModal();
-    this._render();
-    }
+            // quote a single family name so names with digits or symbols work ("Press Start 2P")
+            const family = /[",']/.test(fontface) ? fontface : `"${fontface}"`;
+            const font = `${size}px ${family}, ${serif}`;
+
+            this.saveState();
+
+            const tmp = document.createElement('canvas').getContext('2d');
+            tmp.font = font;
+            tmp.textBaseline = 'middle';
+            const metrics = tmp.measureText(text);
+            const tw = Math.ceil(metrics.width) * 12; // generous padding
+            // tall enough for swashes and accents that reach past the font size
+            const reach = Math.max(size / 2, metrics.actualBoundingBoxAscent || 0, metrics.actualBoundingBoxDescent || 0);
+            const th = Math.ceil(reach) * 2 + 24;
+
+            const nl = this._addLayer(`Text: "${text.slice(0,12)}"`);
+            nl.canvas.width  = tw;
+            nl.canvas.height = th;
+            nl.ctx = nl.canvas.getContext('2d');
+
+            nl.ctx.font         = font;
+            nl.ctx.fillStyle    = color;
+            nl.ctx.textBaseline = 'middle';
+            nl.ctx.textAlign    = 'left';
+            nl.ctx.fillText(text, tw/2, th/2);
+
+            nl.x = x - tw/2;
+            nl.y = y - th/2;
+
+            this._closeTextModal();
+            this._render();
+        }
 
     _resizecanvasPercent(c,percent) {
         this.saveState();
@@ -5540,6 +5614,16 @@
         
         document.getElementById('btnTextOk').addEventListener('click',    () => this._insertText());
         document.getElementById('btnDetectFonts').addEventListener('click', () => this._detectSystemFonts());
+        document.getElementById('fontFaces').addEventListener('change', e => {
+            const name = e.target.value;
+            if (!this.bundledFonts || !this.bundledFonts.has(name)) return;
+            const statusEl = document.getElementById('fontDetectStatus');
+            statusEl.style.color = '#888';
+            statusEl.textContent = `Loading ${name}…`;
+            this._loadBundledFont(name).then(
+                () => { if (document.getElementById('fontFaces').value === name) statusEl.textContent = ''; },
+                () => { statusEl.style.color = '#e88'; statusEl.textContent = `Could not load ${name}.`; });
+        });
         document.getElementById('applyCss').addEventListener('click',    () => this._applyCSS());
         
         document.getElementById('saveImage').addEventListener('click', () => {

@@ -25,7 +25,7 @@ Menu:
 - Flood Fill/Bucket
 - Color picker
 - Zoom +/-
-- Text & System Fonts
+- Text, with 40 bundled fonts and system fonts
 - Eraser
 - Rotate and move a selection, or rotate a whole layer: drag outside the box to rotate (Shift snaps to 15°), inside to move; Enter applies, Esc cancels
 - Canvas resizer
@@ -85,7 +85,8 @@ A built-in library of vector shape templates you can stamp onto a new layer, aut
 
 ### Text
 - Insert editable text as its own layer.
-- Custom font family (type any font name, or pick from a bundled list of sans-serif, serif, monospace, and decorative system fonts).
+- 40 bundled fonts from Google Fonts (sans-serif, serif, display, handwriting and monospace, e.g. Roboto, Playfair Display, Bebas Neue, Pacifico, Fira Code). They are shipped with Graphia in `fonts/`, so no request goes to Google and they work offline; each font is loaded only when you first use it. They cover Western and Central/Eastern European Latin text.
+- Custom font family (type any font name, or pick from a list of common system fonts).
 - Optional font detection (Chrome/Edge) to pull in fonts actually installed on your machine.
 - Adjustable font size.
 
