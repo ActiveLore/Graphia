@@ -461,6 +461,27 @@
         <option value="satgreen">Neon: Green</option>
         <option value="satblue">Neon: Blue</option>
         <option value="sepia">Sepia</option>
+        <option value="photo-golden">Photo: Golden hour</option>
+        <option value="photo-cool">Photo: Cool blue</option>
+        <option value="photo-tealorange">Photo: Teal &amp; orange</option>
+        <option value="photo-vivid">Photo: Vivid</option>
+        <option value="photo-airy">Photo: Soft &amp; airy</option>
+        <option value="photo-moody">Photo: Moody</option>
+        <option value="photo-matte">Photo: Faded matte</option>
+        <option value="photo-vintage">Photo: Vintage</option>
+        <option value="photo-instant">Photo: Instant film</option>
+        <option value="photo-lomo">Photo: Lomo</option>
+        <option value="photo-crossprocess">Photo: Cross process</option>
+        <option value="photo-bleach">Photo: Bleach bypass</option>
+        <option value="photo-bw">Photo: B&amp;W classic</option>
+        <option value="photo-noir">Photo: B&amp;W noir</option>
+        <option value="photo-bwred">Photo: B&amp;W red filter</option>
+        <option value="photo-bwmatte">Photo: B&amp;W soft matte</option>
+        <option value="photo-selenium">Photo: Selenium tone</option>
+        <option value="photo-antique">Photo: Antique sepia</option>
+        <option value="photo-cyanotype">Photo: Cyanotype</option>
+        <option value="photo-vignette">Photo: Vignette</option>
+        <option value="photo-grain">Photo: Film grain</option>
         <option value="scrap">Folded scrap paper</option>
         <option value="finegrain">Fine grain paper</option>
         <option value="ricepaper">Fine rice paper</option>
@@ -486,7 +507,20 @@
         <option value="cosine2">Art: Cosine</option>
         <option value="square2">Art: Square</option>
         <option value="sawtooth2">Art: Sawtooth</option>
-        
+        <option value="glitch-chaos">Glitch: Chaos…</option>
+        <option value="glitch-melt">Glitch: Melt…</option>
+        <option value="glitch-databend">Glitch: Databend…</option>
+        <option value="glitch-slices">Glitch: Slices…</option>
+        <option value="glitch-rgbsplit">Glitch: RGB split…</option>
+        <option value="glitch-blocks">Glitch: Blocks…</option>
+        <option value="glitch-pixelsort">Glitch: Pixel sort…</option>
+        <option value="glitch-smear">Glitch: Smear…</option>
+        <option value="glitch-stride">Glitch: Stride…</option>
+        <option value="glitch-mosaic">Glitch: Mosaic…</option>
+        <option value="glitch-bitcrush">Glitch: Bitcrush…</option>
+        <option value="glitch-duotone">Glitch: Duotone…</option>
+        <option value="glitch-scanlines">Glitch: Scanlines…</option>
+
     </select>
             <button class="tb-btn" id="regenerate" title="Apply the chosen effect again (random effects give a new result)">Reapply</button>
         </div>
@@ -715,6 +749,23 @@
     </div>
     </div>
 
+    <div class="modal-overlay" id="glitchModal">
+    <div class="modal-box">
+    <h3 id="glitchTitle">Glitch</h3>
+    <div id="glitchParams"></div>
+    <label id="glitchSeedLabel" style="margin-top:10px;">Seed: <span id="glitchSeedVal">0</span></label>
+    <div id="glitchSeedRow" style="display:flex; align-items:center; gap:6px;">
+    <input type="range" id="glitchSeed" min="0" max="999" value="0" style="flex:1;">
+    <button class="btn-cancel" id="btnGlitchRandom" title="Another random variation">Random</button>
+    </div>
+    <div style="font-size:11px; color:#888; margin-top:8px;">Preview updates live on the canvas. Nothing is kept unless you click Apply. Reapply repeats the last glitch with a new seed.</div>
+    <div class="modal-row">
+    <button class="btn-cancel" id="btnGlitchCancel">Cancel</button>
+    <button class="btn-ok"     id="btnGlitchOk">Apply</button>
+    </div>
+    </div>
+    </div>
+
     <div id="effectEditorWindow" class="modal-overlay">
         <div class="modal-box">
         <h3>CSS Effects Editor</h3>
@@ -806,6 +857,328 @@
         ['hue', 'Hue'],              ['saturation', 'Saturation'], ['color', 'Colour'],
         ['luminosity', 'Luminosity'],
     ];
+
+    // Glitch filters, ported from the glitchvj frei0r plugins (glitch.c).
+    // Pixels are handled as one 32-bit number each (little-endian RGBA: R in the low byte),
+    // exactly like the C version. Every effect reads `s` and writes all of `d`.
+    // c = { W, H, amount, x1, x2, r }: strength and two extra settings (0..1), r = random source.
+    const Glitch = (() => {
+        const R = p => p & 255, G = p => (p >>> 8) & 255, B = p => (p >>> 16) & 255, A = p => p & 0xFF000000;
+        const c8 = v => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
+        const ci = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+        const pack = (r, g, b, a) => c8(r) | (c8(g) << 8) | (c8(b) << 16) | a;
+
+        // small seeded random generator (mulberry32); r() in [0,1), r.int(lo, hi) in [lo, hi)
+        function rng(seed) {
+            let t0 = seed >>> 0;
+            const r = () => {
+                t0 = (t0 + 0x6D2B79F5) >>> 0;
+                let t = t0;
+                t = Math.imul(t ^ (t >>> 15), t | 1);
+                t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+            r.int = (lo, hi) => (hi <= lo ? lo : lo + Math.floor(r() * (hi - lo)));
+            return r;
+        }
+
+        // horizontal bands shifted sideways. x1: number of bands
+        function slices(c, s, d) {
+            const { W, H, r } = c;
+            d.set(s);
+            const n = 2 + ((c.x1 * 24) | 0);
+            for (let i = 0; i < n; i++) {
+                const y0 = r.int(0, H), h = r.int(3, ((H / 5) | 0) + 4);
+                const dx = ((r() * 2 - 1) * c.amount * W / 2.5) | 0;
+                for (let y = y0; y < y0 + h && y < H; y++) {
+                    const o = y * W;
+                    for (let x = 0; x < W; x++) d[o + x] = s[o + ((((x - dx) % W) + W) % W)];
+                }
+            }
+        }
+
+        // red and blue pulled apart. x1: vertical part
+        function rgbsplit(c, s, d) {
+            const { W, H, r } = c;
+            const dx = 1 + ((c.amount * W * 0.05 * (0.4 + 0.6 * r())) | 0);
+            const dy = (c.x1 * c.amount * H * 0.04 * (r() * 2 - 1)) | 0;
+            for (let y = 0; y < H; y++) {
+                const ya = ci(y - dy, 0, H - 1) * W, yb = ci(y + dy, 0, H - 1) * W;
+                for (let x = 0; x < W; x++) {
+                    const p = s[y * W + x];
+                    d[y * W + x] = pack(R(s[ya + ci(x - dx, 0, W - 1)]), G(p), B(s[yb + ci(x + dx, 0, W - 1)]), A(p));
+                }
+            }
+        }
+
+        // rectangles copied from elsewhere in the picture. amount: size, x1: count
+        function blocks(c, s, d) {
+            const { W, H, r } = c;
+            d.set(s);
+            const n = 3 + ((c.x1 * 40) | 0);
+            for (let i = 0; i < n; i++) {
+                const w = Math.min(W, r.int(16, 17 + ((c.amount * W / 3) | 0)));
+                const h = Math.min(H, r.int(8, 9 + ((c.amount * H / 4) | 0)));
+                const x = r.int(0, W - w + 1), y = r.int(0, H - h + 1);
+                const sx = r.int(0, W - w + 1), sy = r.int(0, H - h + 1);
+                for (let j = 0; j < h; j++) {
+                    const so = (sy + j) * W + sx;
+                    d.set(s.subarray(so, so + w), (y + j) * W + x);
+                }
+            }
+        }
+
+        // runs of pixels brighter than a threshold, sorted by brightness.
+        // amount: band height, x1: threshold, x2: number of bands
+        function pixelsort(c, s, d) {
+            const { W, H, r } = c;
+            d.set(s);
+            const keys = new Float64Array(W), K = 4294967296;
+            const thr = (c.x1 * 700) | 0, n = 1 + ((c.x2 * 6) | 0);
+            const lum = p => R(p) + G(p) + B(p);
+            for (let i = 0; i < n; i++) {
+                const bh = 2 + ((c.amount * H * (0.3 + 0.7 * r())) | 0);
+                const y0 = r.int(0, H), x0 = r.int(0, (W / 2) | 0);
+                const x1 = Math.min(W, x0 + r.int((W / 4) | 0, W));
+                for (let y = y0; y < y0 + bh && y < H; y++) {
+                    const o = y * W;
+                    let x = x0;
+                    while (x < x1) {
+                        while (x < x1 && lum(d[o + x]) < thr) x++;
+                        const st = x;
+                        let k = 0;
+                        while (x < x1 && lum(d[o + x]) >= thr) { keys[k++] = lum(d[o + x]) * K + d[o + x]; x++; }
+                        if (k > 1) {
+                            const run = keys.subarray(0, k).sort();
+                            for (let j = 0; j < k; j++) d[o + st + j] = run[j] % K;
+                        }
+                    }
+                }
+            }
+        }
+
+        // one row or column stretched across a strip. amount: width, x1: count, x2: chance of vertical
+        function smear(c, s, d) {
+            const { W, H, r } = c;
+            d.set(s);
+            const n = 1 + ((c.x1 * 8) | 0);
+            for (let i = 0; i < n; i++) {
+                const vertical = r() < c.x2, span = vertical ? W : H;
+                const w = r.int(10, 11 + ((c.amount * span / 2) | 0)), p = r.int(0, span - 10);
+                if (vertical) {
+                    for (let y = 0; y < H; y++) {
+                        const v = s[y * W + p];
+                        for (let x = p; x < p + w && x < W; x++) d[y * W + x] = v;
+                    }
+                } else {
+                    const row = s.subarray(p * W, p * W + W);
+                    for (let y = p; y < p + w && y < H; y++) d.set(row, y * W);
+                }
+            }
+        }
+
+        // columns of pixels dripping down. amount: depth, x1: share of columns that move, x2: smoothness
+        function melt(c, s, d) {
+            const { W, H, r } = c;
+            const walk = new Float64Array(W), sm = new Float64Array(W), off = new Int32Array(W);
+            let v = 0;
+            for (let x = 0; x < W; x++) { v += r() * 2 - 1; walk[x] = v; }
+            const k = 1 + ((c.x2 * 40) | 0);
+            let lo = Infinity, hi = -Infinity;
+            for (let x = 0; x < W; x++) {
+                let t = 0, m = 0;
+                for (let j = Math.max(0, x - k); j <= Math.min(W - 1, x + k); j++) { t += walk[j]; m++; }
+                sm[x] = t / m;
+                if (sm[x] < lo) lo = sm[x];
+                if (sm[x] > hi) hi = sm[x];
+            }
+            const depth = c.amount * H;
+            for (let x = 0; x < W; x++) off[x] = r() < c.x1 ? ((sm[x] - lo) / (hi - lo + 1e-9) * depth) | 0 : 0;
+            for (let y = 0; y < H; y++)
+                for (let x = 0; x < W; x++) {
+                    const sy = y - off[x];
+                    d[y * W + x] = s[(sy < 0 ? 0 : sy) * W + x];
+                }
+        }
+
+        // the picture read with the wrong row width: diagonal tears and colour shifts. amount: how wrong
+        function stride(c, s, d) {
+            const { W, H, r } = c;
+            const bytes = new Uint8Array(s.buffer, s.byteOffset, s.byteLength);
+            let dd = 1 + ((c.amount * 60 * r()) | 0);
+            if (r() < 0.5) dd = -dd;
+            const W3 = W * 3, total = W3 * H;
+            let rowlen = W3 + dd * 3 + r.int(0, 3);
+            if (rowlen < 3) rowlen = W3;
+            const rgb = new Uint8Array(total), line = new Uint8Array(W3);
+            for (let i = 0, n = W * H; i < n; i++) {
+                rgb[i * 3] = bytes[i * 4]; rgb[i * 3 + 1] = bytes[i * 4 + 1]; rgb[i * 3 + 2] = bytes[i * 4 + 2];
+            }
+            for (let y = 0; y < H; y++) {
+                const base = (y * rowlen) % total;
+                let filled = 0;
+                while (filled < W3) {
+                    const col = filled % rowlen, src = (base + col) % total;
+                    const n = Math.min(W3 - filled, rowlen - col, total - src);
+                    line.set(rgb.subarray(src, src + n), filled);
+                    filled += n;
+                }
+                for (let x = 0; x < W; x++)
+                    d[y * W + x] = line[x * 3] | (line[x * 3 + 1] << 8) | (line[x * 3 + 2] << 16) | A(s[y * W + x]);
+            }
+        }
+
+        // pixelated regions. amount: block size, x1: number of regions
+        function mosaic(c, s, d) {
+            const { W, H, r } = c;
+            d.set(s);
+            const n = 1 + ((c.x1 * 8) | 0), bs = 4 + ((c.amount * 60) | 0);
+            for (let i = 0; i < n; i++) {
+                const w = r.int((W / 8) | 0, (W / 2) | 0), h = r.int((H / 8) | 0, (H / 2) | 0);
+                const x0 = r.int(0, W - w), y0 = r.int(0, H - h);
+                for (let y = y0; y < y0 + h; y++) {
+                    const sy = (y0 + (((y - y0) / bs) | 0) * bs) * W;
+                    for (let x = x0; x < x0 + w; x++) d[y * W + x] = s[sy + x0 + (((x - x0) / bs) | 0) * bs];
+                }
+            }
+        }
+
+        // colour bits flipped or dropped. amount: how many bits, x1: chance of XOR (else AND)
+        function bitcrush(c, s, d) {
+            const { r } = c, n = s.length, steps = 1 + ((c.amount * 6) | 0);
+            if (r() < c.x1) {
+                let v = (r.int(1, steps + 2) * 0x20) & 0xE0;
+                if (!v) v = 0x80;
+                const m = v | (v << 8) | (v << 16);
+                for (let i = 0; i < n; i++) d[i] = s[i] ^ m;
+            } else {
+                const keep = (0xFF << Math.min(7, steps)) & 0xFF;
+                const m = keep | (keep << 8) | (keep << 16) | 0xFF000000;
+                for (let i = 0; i < n; i++) d[i] = s[i] & m;
+            }
+        }
+
+        // fake JPEG data corruption: from each error on, the rest of the picture shifts block-wise
+        // and its colours drift. amount: drift, x1: number of errors, x2: block size
+        function databend(c, s, d) {
+            const { W, H, r } = c;
+            const Bs = c.x2 < 0.33 ? 8 : c.x2 < 0.66 ? 16 : 32;
+            const bw = Math.ceil(W / Bs), nb = bw * Math.ceil(H / Bs);
+            const k = 1 + ((c.x1 * 10) | 0);
+            const pts = Array.from({ length: k }, () => r.int(0, nb)).sort((a, b) => a - b);
+            let shift = 0, garbage = 0, pi = 0;
+            const drift = [0, 0, 0];
+            for (let b = 0; b < nb; b++) {
+                while (pi < k && pts[pi] <= b) {
+                    shift += ((r() * 2 - 1) * bw * 0.5 * c.amount | 0) + r.int(0, 4);
+                    for (let ch = 0; ch < 3; ch++) drift[ch] += (r() * 2 - 1) * c.amount * 140;
+                    garbage = (r() * bw * c.amount * 2) | 0;
+                    pi++;
+                }
+                const sb = (((b - shift) % nb) + nb) % nb;
+                const bx = b % bw, by = (b / bw) | 0, sx = sb % bw, sy = (sb / bw) | 0;
+                const d0 = drift[0] | 0, d1 = drift[1] | 0, d2 = drift[2] | 0;
+                for (let py = 0; py < Bs; py++) {
+                    const dy = by * Bs + py;
+                    if (dy >= H) break;
+                    const syp = ci(sy * Bs + (garbage > 0 ? 0 : py), 0, H - 1) * W;
+                    for (let px = 0; px < Bs; px++) {
+                        const dx = bx * Bs + px;
+                        if (dx >= W) break;
+                        const p = s[syp + ci(sx * Bs + px, 0, W - 1)];
+                        d[dy * W + dx] = pack(R(p) + d0, G(p) + d1, B(p) + d2, A(p));
+                    }
+                }
+                if (garbage > 0) garbage--;
+            }
+        }
+
+        // dark tones blue, light tones red. amount: mix
+        function duotone(c, s, d) {
+            const ia = (c.amount * 256) | 0, ib = 256 - ia, lut = new Int32Array(766 * 3);
+            for (let v = 0; v < 766; v++) {
+                const t = v / 765, k = (1 - t) * Math.min(1, t * 3);
+                lut[v * 3] = ((20 * k + 255 * t) | 0) * ia;
+                lut[v * 3 + 1] = ((30 * k + 40 * t) | 0) * ia;
+                lut[v * 3 + 2] = ((140 * k + 60 * t) | 0) * ia;
+            }
+            for (let i = 0, n = s.length; i < n; i++) {
+                const p = s[i], l = (R(p) + G(p) + B(p)) * 3;
+                d[i] = ((R(p) * ib + lut[l]) >> 8) | (((G(p) * ib + lut[l + 1]) >> 8) << 8) |
+                       (((B(p) * ib + lut[l + 2]) >> 8) << 16) | A(p);
+            }
+        }
+
+        // scanlines and video noise. amount: scanline darkness, x1: noise
+        function scanlines(c, s, d) {
+            const { W, H, r } = c, noise = (c.x1 * 80) | 0;
+            let q = (r() * 4294967296) >>> 0;
+            for (let y = 0; y < H; y++) {
+                const f = y % 3 === 0 ? 1 - 0.6 * c.amount : 1;
+                for (let x = 0; x < W; x++) {
+                    const p = s[y * W + x];
+                    q = (Math.imul(q, 1664525) + 1013904223) >>> 0;
+                    const nz = noise ? (((q >>> 24) * noise) / 128 | 0) - noise : 0;
+                    d[y * W + x] = pack(R(p) * f + nz, G(p) * f + nz, B(p) * f + nz, A(p));
+                }
+            }
+        }
+
+        // a random mix of the others. amount: intensity, x1: favour melting, x2: favour heavy destruction
+        function chaos(c, s, d) {
+            const { r } = c;
+            const fns = [slices, rgbsplit, blocks, pixelsort, smear, melt, stride, mosaic, bitcrush, databend];
+            const heavy = 0.3 + 1.7 * c.x2;
+            const wts = [5, 4, 4, 2, 3, 2 + 14 * c.x1, 2 * heavy, 2 * heavy, 1.5 * heavy, 4 * heavy];
+            const tmp = new Uint32Array(s.length);
+            d.set(s);
+            const k = 1 + ((r() * (1 + c.amount * 3)) | 0);
+            const used = new Set();
+            for (let i = 0; i < k; i++) {
+                let tot = 0;
+                wts.forEach((w, j) => { if (!used.has(j)) tot += w; });
+                let x = r() * tot, pick = 0;
+                for (let j = 0; j < fns.length; j++) {
+                    if (used.has(j)) continue;
+                    pick = j;
+                    if ((x -= wts[j]) < 0) break;
+                }
+                used.add(pick);
+                const sub = { ...c, amount: c.amount * (0.5 + 0.5 * r()), x1: r(), x2: r(), r: rng((r() * 4294967296) >>> 0) };
+                if (pick === 5) sub.x1 = 0.7 + 0.3 * sub.x1;            // melts: most columns move
+                tmp.set(d);
+                fns[pick](sub, tmp, d);
+            }
+        }
+
+        // name -> [menu title, function, [setting labels and defaults: amount, x1, x2]]
+        const FX = {
+            chaos:     ['Chaos', chaos, [['Intensity', 0.5], ['Melt', 0.5], ['Destroy', 0.5]]],
+            melt:      ['Melt', melt, [['Depth', 0.35], ['Columns', 0.85], ['Smoothness', 0.3]]],
+            databend:  ['Databend', databend, [['Drift', 0.5], ['Errors', 0.3], ['Block size', 0.5]]],
+            slices:    ['Slices', slices, [['Shift', 0.5], ['Bands', 0.4]]],
+            rgbsplit:  ['RGB split', rgbsplit, [['Distance', 0.5], ['Vertical', 0.2]]],
+            blocks:    ['Blocks', blocks, [['Size', 0.5], ['Count', 0.4]]],
+            pixelsort: ['Pixel sort', pixelsort, [['Band height', 0.5], ['Threshold', 0.35], ['Bands', 0.3]]],
+            smear:     ['Smear', smear, [['Width', 0.5], ['Count', 0.2], ['Vertical', 0.6]]],
+            stride:    ['Stride', stride, [['Amount', 0.3]]],
+            mosaic:    ['Mosaic', mosaic, [['Block size', 0.5], ['Regions', 0.3]]],
+            bitcrush:  ['Bitcrush', bitcrush, [['Bits', 0.5], ['XOR', 0.5]]],
+            duotone:   ['Duotone', duotone, [['Mix', 0.8]]],
+            scanlines: ['Scanlines', scanlines, [['Darkness', 0.5], ['Noise', 0.3]]],
+        };
+
+        // Run effect `name` on ImageData `src`, writing into ImageData `dst` (same size).
+        function apply(name, src, dst, values, seed) {
+            const fx = FX[name];
+            if (!fx) return;
+            const s = new Uint32Array(src.data.buffer, src.data.byteOffset, src.width * src.height);
+            const d = new Uint32Array(dst.data.buffer, dst.data.byteOffset, dst.width * dst.height);
+            fx[1]({ W: src.width, H: src.height, amount: values[0] ?? 0.5, x1: values[1] ?? 0, x2: values[2] ?? 0, r: rng(seed) }, s, d);
+        }
+
+        return { FX, apply };
+    })();
 
     class Layer {
         constructor(w, h, name) {
@@ -4337,12 +4710,20 @@
         document.getElementById('textModal').classList.remove('open');
     }
 
-    _effects() {
+    _effects(reapply = false) {
         const effect = document.getElementById('effects').value.trim();
 
         if (effect === 'replacecolor') {
             document.getElementById('effects').value = '';
             this._openReplaceColorModal();
+            return;
+        }
+
+        // Glitches open a dialog with a live preview; Reapply repeats the last one with a new seed.
+        if (effect.startsWith('glitch-')) {
+            const fx = effect.slice(7);
+            if (reapply && this._glitchLast && this._glitchLast.fx === fx) this._reapplyGlitch();
+            else this._openGlitchModal(fx);
             return;
         }
 
@@ -4487,6 +4868,9 @@
             case 'sawtooth2':
             this._waves(layer, 'sawtooth2', 25, 0.03);
             break;
+            default:
+            if (effect.startsWith('photo-')) this._photoFilter(layer, effect.slice(6));
+            break;
         }
 
         if (before) this._restrictToSelection(layer, before);
@@ -4577,6 +4961,141 @@
         document.getElementById('replaceColorModal').classList.remove('open');
         this._replaceColorOriginal = null;
         this._replaceColorLayer = null;
+        this._render();
+    }
+
+    // ---- Glitch filters (see the Glitch object): a dialog with sliders and a live preview.
+
+    // Copy of the layer as it is now: the glitch always starts from this, never from its own result.
+    _glitchSnapshot(layer) {
+        this._ensureLayerFlattened(layer);
+        const c = document.createElement('canvas');
+        c.width = layer.canvas.width;
+        c.height = layer.canvas.height;
+        c.getContext('2d').drawImage(layer.canvas, 0, 0);
+        return c;
+    }
+
+    // Glitch `original` into `layer` (only inside the selection, if there is one).
+    _glitchRender(layer, original, fx, values, seed) {
+        const w = original.width, h = original.height;
+        if (!w || !h) return;
+        if (!this._glitchSrc || this._glitchSrcFor !== original) {
+            this._glitchSrc = original.getContext('2d').getImageData(0, 0, w, h);
+            this._glitchSrcFor = original;
+        }
+        const dst = new ImageData(w, h);
+        Glitch.apply(fx, this._glitchSrc, dst, values, seed);
+        layer.ctx.putImageData(dst, 0, 0);
+        if (this._hasSelection()) this._restrictToSelection(layer, original);
+    }
+
+    _openGlitchModal(fx) {
+        const layer = this.activeLayer;
+        const def = Glitch.FX[fx];
+        if (!layer || !def) return;
+
+        this.saveState();
+        this._glitchLayer = layer;
+        this._glitchFx = fx;
+        this._glitchOriginal = this._glitchSnapshot(layer);
+
+        // start from the settings used last time for this glitch, if any
+        const last = this._glitchLast && this._glitchLast.fx === fx ? this._glitchLast : null;
+        document.getElementById('glitchTitle').textContent = 'Glitch: ' + def[0];
+        const box = document.getElementById('glitchParams');
+        box.innerHTML = '';
+        def[2].forEach(([label, dflt], i) => {
+            const value = Math.round((last ? last.values[i] : dflt) * 100);
+            const lab = document.createElement('label');
+            lab.style.marginTop = '10px';
+            lab.style.display = 'block';
+            lab.innerHTML = `${label}: <span id="glitchVal${i}">${value}</span>%`;
+            const input = document.createElement('input');
+            Object.assign(input, { type: 'range', id: 'glitchP' + i, min: 0, max: 100, value });
+            input.style.width = '100%';
+            input.addEventListener('input', () => {
+                document.getElementById('glitchVal' + i).textContent = input.value;
+                this._glitchPreviewSoon();
+            });
+            box.append(lab, input);
+        });
+
+        const usesSeed = fx !== 'duotone';
+        document.getElementById('glitchSeedLabel').style.display = usesSeed ? '' : 'none';
+        document.getElementById('glitchSeedRow').style.display = usesSeed ? 'flex' : 'none';
+        this._setGlitchSeed(last ? last.seed : Math.floor(Math.random() * 1000));
+
+        document.getElementById('glitchModal').classList.add('open');
+        this._glitchPreview();
+    }
+
+    _setGlitchSeed(seed) {
+        document.getElementById('glitchSeed').value = seed;
+        document.getElementById('glitchSeedVal').textContent = seed;
+    }
+
+    _glitchSettings() {
+        const n = Glitch.FX[this._glitchFx][2].length;
+        const values = Array.from({ length: n }, (_, i) => document.getElementById('glitchP' + i).value / 100);
+        return { values, seed: parseInt(document.getElementById('glitchSeed').value, 10) || 0 };
+    }
+
+    // previews are drawn at most once per frame, however fast the sliders move
+    _glitchPreviewSoon() {
+        if (this._glitchRaf) return;
+        this._glitchRaf = requestAnimationFrame(() => {
+            this._glitchRaf = 0;
+            this._glitchPreview();
+        });
+    }
+
+    _glitchPreview() {
+        const layer = this._glitchLayer;
+        if (!layer || !this._glitchOriginal) return;
+        const { values, seed } = this._glitchSettings();
+        this._glitchRender(layer, this._glitchOriginal, this._glitchFx, values, seed);
+        this._render();
+    }
+
+    _closeGlitchModal() {
+        document.getElementById('glitchModal').classList.remove('open');
+        if (this._glitchRaf) cancelAnimationFrame(this._glitchRaf);
+        this._glitchRaf = 0;
+        this._glitchOriginal = null;
+        this._glitchLayer = null;
+        this._glitchSrc = null;
+        this._glitchSrcFor = null;
+        this._render();
+    }
+
+    _applyGlitch() {
+        if (!this._glitchLayer) return;
+        this._glitchPreview();                      // make sure the latest settings are in
+        this._glitchLast = { fx: this._glitchFx, ...this._glitchSettings() };
+        this._closeGlitchModal();
+    }
+
+    _cancelGlitch() {
+        const layer = this._glitchLayer;
+        if (layer && this._glitchOriginal) {
+            layer.ctx.clearRect(0, 0, layer.canvas.width, layer.canvas.height);
+            layer.ctx.drawImage(this._glitchOriginal, 0, 0);
+        }
+        this._closeGlitchModal();
+    }
+
+    // Reapply: the same glitch and settings once more on the layer as it is now, with a new seed.
+    _reapplyGlitch() {
+        const layer = this.activeLayer;
+        const last = this._glitchLast;
+        if (!layer || !last) return;
+        this.saveState();
+        const original = this._glitchSnapshot(layer);
+        last.seed = Math.floor(Math.random() * 1000);
+        this._glitchRender(layer, original, last.fx, last.values, last.seed);
+        this._glitchSrc = null;
+        this._glitchSrcFor = null;
         this._render();
     }
 
@@ -4678,6 +5197,114 @@
         l.ctx.globalCompositeOperation = 'copy';
         l.ctx.drawImage(src, 0, 0);
         l.ctx.restore();
+    }
+
+    // Photo filter presets, in the style of the looks photographers use.
+    // Each preset is a recipe of the steps below; any step left out does nothing.
+    //   mono:     greyscale channel mix [r, g, b]
+    //   gamma, black, white: tone curve, a number or one per channel [r, g, b]
+    //             (gamma < 1 brightens; black lifts the shadows, white caps the highlights)
+    //   contrast: S-curve strength, -1 (flatter) to 1 (punchier)
+    //   sat, vib: saturation factor, and vibrance (boosts muted colours more)
+    //   duo:      map the grey tones onto a gradient [shadow rgb, highlight rgb]
+    //   shadows, highlights: colour offsets [r, g, b] added to dark and light tones
+    //   vignette: darkening of the edges, 0 to 1
+    //   grain:    film grain strength
+    static PHOTO_FILTERS = {
+        golden:       { gamma: [0.92, 0.97, 1.08], contrast: 0.15, sat: 1.1, highlights: [18, 8, -14], shadows: [8, 0, -8], vignette: 0.2 },
+        cool:         { gamma: [1.06, 1.0, 0.92], contrast: 0.1, sat: 0.95, shadows: [-6, 2, 14], highlights: [-6, 0, 10] },
+        tealorange:   { contrast: 0.3, sat: 1.15, shadows: [-22, 8, 20], highlights: [22, 6, -20] },
+        vivid:        { contrast: 0.3, sat: 1.1, vib: 0.5 },
+        airy:         { gamma: 0.85, contrast: -0.2, black: 0.04, sat: 0.9, highlights: [6, 4, 0] },
+        moody:        { gamma: 1.12, contrast: 0.3, black: 0.03, sat: 0.75, shadows: [-10, 4, 10], vignette: 0.3 },
+        matte:        { contrast: 0.1, black: 0.08, white: 0.95, sat: 0.85, grain: 0.03 },
+        vintage:      { gamma: [0.95, 1.0, 1.1], contrast: 0.15, black: [0.1, 0.07, 0.05], white: [1, 0.97, 0.88], sat: 0.75, highlights: [10, 6, -10], vignette: 0.35, grain: 0.04 },
+        instant:      { contrast: 0.15, black: [0.04, 0.07, 0.1], white: [0.97, 0.95, 0.9], sat: 0.9, highlights: [8, 4, -6], vignette: 0.2 },
+        lomo:         { contrast: 0.6, sat: 1.35, gamma: [0.97, 1.0, 1.05], vignette: 0.65 },
+        crossprocess: { contrast: [0.6, 0.45, 0], black: [0, 0, 0.15], white: [1, 1, 0.8], sat: 1.2, highlights: [6, 10, -12] },
+        bleach:       { contrast: 0.6, sat: 0.45, shadows: [-4, 0, 4] },
+        bw:           { mono: [0.3, 0.59, 0.11], contrast: 0.2 },
+        noir:         { mono: [0.35, 0.55, 0.1], contrast: 0.8, gamma: 1.1, vignette: 0.35, grain: 0.03 },
+        bwred:        { mono: [0.8, 0.2, 0], contrast: 0.35 },
+        bwmatte:      { mono: [0.3, 0.59, 0.11], contrast: -0.1, black: 0.08, white: 0.96, grain: 0.05 },
+        selenium:     { mono: [0.3, 0.59, 0.11], contrast: 0.3, shadows: [12, -6, 10] },
+        antique:      { mono: [0.3, 0.59, 0.11], contrast: 0.2, duo: [[50, 30, 15], [245, 225, 190]], vignette: 0.4, grain: 0.04 },
+        cyanotype:    { mono: [0.3, 0.59, 0.11], contrast: 0.2, duo: [[16, 38, 84], [230, 240, 250]] },
+        vignette:     { vignette: 0.5 },
+        grain:        { grain: 0.06 },
+    };
+
+    _photoFilter(l, name) {
+        const p = Editor.PHOTO_FILTERS[name];
+        if (!l || !p) return;
+
+        const per = (v, d) => Array.isArray(v) ? v : [v ?? d, v ?? d, v ?? d];
+        const gamma = per(p.gamma, 1), black = per(p.black, 0), white = per(p.white, 1), contrast = per(p.contrast, 0);
+
+        // one tone curve lookup table per channel
+        const luts = [0, 1, 2].map(c => {
+            const lut = new Uint8ClampedArray(256);
+            const k = Math.max(-1, Math.min(1, contrast[c]));
+            for (let i = 0; i < 256; i++) {
+                let x = Math.pow(i / 255, gamma[c]);
+                x = x + k * (x * x * (3 - 2 * x) - x);
+                lut[i] = Math.round((black[c] + (white[c] - black[c]) * x) * 255);
+            }
+            return lut;
+        });
+
+        const w = l.canvas.width, h = l.canvas.height;
+        const img = l.ctx.getImageData(0, 0, w, h);
+        const d = img.data;
+        const sat = p.sat ?? 1, vib = p.vib ?? 0;
+        const mono = p.mono, duo = p.duo, sh = p.shadows, hi = p.highlights;
+        const vig = p.vignette ?? 0, grain = p.grain ?? 0;
+        const cx = w / 2, cy = h / 2;
+        const clamp = v => v < 0 ? 0 : v > 255 ? 255 : v;
+
+        for (let y = 0, i = 0; y < h; y++) {
+            const dy = (y - cy) / cy;
+            for (let x = 0; x < w; x++, i += 4) {
+                if (d[i + 3] === 0) continue;
+                let r = d[i], g = d[i + 1], b = d[i + 2];
+
+                if (mono) r = g = b = clamp(r * mono[0] + g * mono[1] + b * mono[2]);
+
+                r = luts[0][r | 0]; g = luts[1][g | 0]; b = luts[2][b | 0];
+
+                if (sat !== 1 || vib) {
+                    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                    const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+                    const s = sat * (1 + vib * (1 - chroma));
+                    r = lum + (r - lum) * s; g = lum + (g - lum) * s; b = lum + (b - lum) * s;
+                }
+
+                const L = clamp(0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+                if (duo) {
+                    r = duo[0][0] + (duo[1][0] - duo[0][0]) * L;
+                    g = duo[0][1] + (duo[1][1] - duo[0][1]) * L;
+                    b = duo[0][2] + (duo[1][2] - duo[0][2]) * L;
+                }
+                if (sh) { const t = (1 - L) * (1 - L); r += sh[0] * t; g += sh[1] * t; b += sh[2] * t; }
+                if (hi) { const t = L * L; r += hi[0] * t; g += hi[1] * t; b += hi[2] * t; }
+
+                if (vig) {
+                    const dx = (x - cx) / cx;
+                    const dist = Math.sqrt(dx * dx + dy * dy) / Math.SQRT2;
+                    const t = Math.max(0, Math.min(1, (dist - 0.3) / 0.7));
+                    const f = 1 - vig * t * t * (3 - 2 * t);
+                    r *= f; g *= f; b *= f;
+                }
+                if (grain) {
+                    const n = (Math.random() + Math.random() + Math.random() - 1.5) * grain * 255 * (0.3 + 2.8 * L * (1 - L));
+                    r += n; g += n; b += n;
+                }
+
+                d[i] = clamp(r); d[i + 1] = clamp(g); d[i + 2] = clamp(b);
+            }
+        }
+        l.ctx.putImageData(img, 0, 0);
     }
 
     _collage(l) {
@@ -5469,8 +6096,19 @@
     });
     
     document.getElementById('regenerate').addEventListener('click', () => {
-        this._effects();
+        this._effects(true);
     });
+
+    document.getElementById('glitchSeed').addEventListener('input', (e) => {
+        document.getElementById('glitchSeedVal').textContent = e.target.value;
+        this._glitchPreviewSoon();
+    });
+    document.getElementById('btnGlitchRandom').addEventListener('click', () => {
+        this._setGlitchSeed(Math.floor(Math.random() * 1000));
+        this._glitchPreviewSoon();
+    });
+    document.getElementById('btnGlitchOk').addEventListener('click', () => this._applyGlitch());
+    document.getElementById('btnGlitchCancel').addEventListener('click', () => this._cancelGlitch());
     
     document.getElementById('replaceColorFrom').addEventListener('input', () => this._updateReplaceColorPreview());
     document.getElementById('replaceColorTo').addEventListener('input', () => this._updateReplaceColorPreview());

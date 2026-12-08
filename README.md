@@ -104,10 +104,12 @@ A built-in library of vector shape templates you can stamp onto a new layer, aut
 Apply any of the following to the active layer:
 - Transform: flip horizontal, flip vertical, rotate 90° CW/CCW. The flipped copy of the selection (or of the whole layer) goes on a new layer above it, in the same place; the original is left as it is.
 - Color: brightness, contrast, saturation, hue shift, grayscale, sepia, invert, "neon" red/green/blue channel isolation
+- Photo filters: golden hour, cool blue, teal & orange, vivid, soft & airy, moody, faded matte, vintage, instant film, lomo, cross process, bleach bypass, B&W (classic, noir, red filter, soft matte), selenium tone, antique sepia, cyanotype, vignette, film grain
 - Adjustments: opacity, noise, blur, drop shadow
 - Fill/replace: fill layer with a color, interactive replace-color (with tolerance)
 - Textures & paper: folded scrap paper, fine grain paper, fine rice paper, thin lines, ruled lines, laminate, brushed metal
 - Patterns: sine wave, tangent, cosine, square wave, sawtooth, confetti (small/large), collage
+- Glitch: chaos (a random mix), melt, databend, slices, RGB split, blocks, pixel sort, smear, stride, mosaic, bitcrush, duotone, scanlines. Each opens a dialog with sliders, a seed and a live preview; Reapply repeats the last glitch with a new seed
 
 ### Canvas & document management
 - Resizable canvas with a manual width/height input, percentage-based resize (10-200%), and a large library of size presets (common screen resolutions, social media formats, print sizes at 300dpi, and standard icon sizes).
