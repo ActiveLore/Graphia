@@ -4370,6 +4370,7 @@
             this.dragLayer = l;
             this.dragOffX  = x - l.x;
             this.dragOffY  = y - l.y;
+            cv.setPointerCapture(e.pointerId);   // keep dragging past the canvas edge
         }
         
         if (e.button !== 0) return;
@@ -4392,6 +4393,7 @@
         break;
         case 'select':
         this._clearSelection();
+        cv.setPointerCapture(e.pointerId);   // keep selecting past the canvas edge
         this.selDrawing  = true;
         this.selStartX   = x;
         this.selStartY   = y;
@@ -4400,6 +4402,7 @@
 
         case 'selectcircle':
         this._clearSelection();
+        cv.setPointerCapture(e.pointerId);   // keep selecting past the canvas edge
         this.selCircleDrawing  = true;
         this.selCircleStartX   = x;
         this.selCircleStartY   = y;
@@ -4430,6 +4433,7 @@
              this.saveState();   // one undo step for the whole eraser stroke
              this._eraserClip = this._selectionClipPath(this.activeLayer);
              this.eraserDrawing = true;
+             cv.setPointerCapture(e.pointerId);   // keep erasing past the canvas edge
              this._erase(e);
         break;
 
@@ -4503,7 +4507,9 @@
     }
 
     if (this.selDrawing && this.tool === 'select') {
-        this.sel = this._normalizeRect(this.selStartX, this.selStartY, x, y);
+        // dragged past the edge: select up to the edge of the document
+        const ex = Math.max(0, Math.min(cv.width, x)), ey = Math.max(0, Math.min(cv.height, y));
+        this.sel = this._normalizeRect(this.selStartX, this.selStartY, ex, ey);
         this._render();
         return;
     }
