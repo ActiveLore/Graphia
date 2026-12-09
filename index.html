@@ -367,8 +367,8 @@
                     <option value="4">Rand</option>
                 </optgroup>
                 <optgroup label="Presets" id="presetBrushGroup"></optgroup>
-                <optgroup label="Abstract" id="abstractBrushGroup"></optgroup>
                 <optgroup label="Art" id="artBrushGroup" hidden></optgroup>
+                <optgroup label="Abstract" id="abstractBrushGroup"></optgroup>
                 <optgroup label="Custom" id="customBrushGroup" hidden></optgroup>
             </select>
             <select name="brushsize" title="Brush size" id="brushsize">
@@ -2406,7 +2406,7 @@
         return p;
     }
 
-    // Art brushes: painted-foil stamps scanned from paper, kept in art-brushes.js as data
+    // Art brushes: real paint stamps scanned from paper, kept in art-brushes.js as data
     // URLs (data URLs keep the canvas exportable, even when index.html is opened
     // from disk). The file is loaded after start-up; without it there is no Art group.
     _loadArtBrushes() {
