@@ -10,7 +10,7 @@ Graphia also features hand-drawn brushes. (hand-made art by the author)
 
 Image support:
 
-PNG, JPEG, GIF, AVIF. (except for Firefox, which only support PNG blobs)
+Open: PNG, JPEG, WebP, GIF, AVIF. Save: PNG, JPEG, WebP, AVIF. (GIF is saved as PNG: no browser can encode GIF.)
 
 Menu:
 
@@ -124,7 +124,7 @@ Apply any of the following to the active layer:
 ### File I/O
 - Open a PNG/image file, replacing the current document and resizing the canvas to match (Ctrl+O).
 - Import an image as a new layer without touching canvas size or existing layers.
-- Save/export as PNG, JPEG, GIF, or AVIF, with an adjustable quality slider for lossy formats (Ctrl+S).
+- Save/export as PNG, JPEG, WebP, or AVIF (with transparency), with an adjustable quality slider for lossy formats (Ctrl+S).
 - Save the current selection as a separate image file.
 
 ### Undo/redo
@@ -172,5 +172,5 @@ No installation required - Graphia is a single self-contained HTML file.
 
 ## Browser support
 
-Built on standard HTML5 Canvas, Pointer Events, and File APIs. Works in any current Chromium-based browser or Firefox. Font detection is Chrome/Edge only (relies on the Local Font Access API). AVIF export depends on your browser's canvas encoder support.
+Built on standard HTML5 Canvas, Pointer Events, and File APIs. Works in any current Chromium-based browser or Firefox. Font detection is Chrome/Edge only (relies on the Local Font Access API). Browsers can't save AVIF from a canvas, so Graphia encodes it itself (`avif-encoder.js`: an AV1 keyframe from the browser's WebCodecs encoder, wrapped in an AVIF file). Chromium browsers save full-resolution colour (4:4:4). Firefox's AV1 encoder only does 4:2:0 (half-resolution colour, so coloured edges soften) and mostly ignores the quality setting.
 

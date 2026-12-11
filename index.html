@@ -799,7 +799,7 @@
         
         <div class="modal-row">
             <button id="saveImage" style="margin-top: 50px;" class="btn-ok">Save image</button>
-            <small>NOTE: Firefox might not support non-png images</small>
+            <small>NOTE: GIF is saved as PNG (browsers can't encode GIF)</small>
         </div>
     </div>
 </div>
@@ -831,7 +831,7 @@
         
         <div class="modal-row">
             <button id="saveImageSelection" style="margin-top: 50px;" class="btn-ok">Save image</button>
-            <small>NOTE: Firefox might not support non-png images</small>
+            <small>NOTE: GIF is saved as PNG (browsers can't encode GIF)</small>
         </div>
     </div>
     </div>
@@ -6014,10 +6014,52 @@
         });
     }
 
+    // avif-encoder.js, loaded the first time someone saves as AVIF
+    _loadAvifEncoder() {
+        if (!this._avifEncoderLoad) {
+            this._avifEncoderLoad = new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'avif-encoder.js';
+                script.onload = () => window.GraphiaAvif ? resolve(window.GraphiaAvif) : reject(new Error('AVIF encoder missing'));
+                script.onerror = () => { this._avifEncoderLoad = null; reject(new Error('Could not load avif-encoder.js')); };
+                document.head.appendChild(script);
+            });
+        }
+        return this._avifEncoderLoad;
+    }
+
     // Encode a canvas and download it. Browsers silently fall back to PNG for
-    // formats they can't encode (e.g. AVIF in most browsers, GIF in all), so the
-    // file extension follows what was actually produced, and the user is told.
+    // formats they can't encode (GIF in all, AVIF in all), so the file extension
+    // follows what was actually produced, and the user is told. AVIF goes
+    // through our own encoder (AV1 via WebCodecs) and only falls back to the
+    // browser when that isn't available.
     _downloadCanvas(canvas, imageType, quality, prefix, done) {
+        if (imageType === 'avif') {
+            this._loadAvifEncoder()
+                .then(avif => avif.encode(canvas, quality))
+                .then(blob => this._downloadBlob(blob, `${prefix}_${Date.now()}.avif`, done))
+                .catch(err => {
+                    console.warn('AVIF encoding failed:', err);
+                    this._downloadCanvasNative(canvas, imageType, quality, prefix, done);
+                });
+            return;
+        }
+        this._downloadCanvasNative(canvas, imageType, quality, prefix, done);
+    }
+
+    _downloadBlob(blob, filename, done) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = url;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+        if (done) done();
+    }
+
+    _downloadCanvasNative(canvas, imageType, quality, prefix, done) {
         canvas.toBlob((blob) => {
             if (!blob) {
                 alert(`Format "${imageType}" may not be supported by your browser.`);
@@ -6032,15 +6074,7 @@
                 alert(`Your browser can't save ${imageType.toUpperCase()} images, so it was saved as ${got.toUpperCase()} instead.`);
             }
 
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.download = `${prefix}_${Date.now()}.${ext}`;
-            link.href = url;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-            if (done) done();
+            this._downloadBlob(blob, `${prefix}_${Date.now()}.${ext}`, done);
         }, `image/${imageType}`, quality);
     }
 
